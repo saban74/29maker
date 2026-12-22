@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>잉크로드 · 1단계 시제품</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Nanum+Pen+Script&display=swap" rel="stylesheet">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #2a2018; }
+    #game { position: fixed; inset: 0; }
+    .card {
+      position: fixed; z-index: 10; pointer-events: none;
+      background: #efe2bd; color: #3a2717;
+      border: 2px solid #3a2717; border-radius: 6px;
+      box-shadow: 0 4px 0 rgba(30, 18, 8, .45), inset 0 0 18px rgba(140, 100, 50, .35);
+      font-family: "Gowun Batang", serif;
+    }
+    #title { top: 16px; left: 16px; padding: 10px 16px 12px; max-width: 300px; }
+    #title h1 { margin: 0; font-family: "Nanum Pen Script", serif; font-weight: 400; font-size: 40px; line-height: 1; }
+    #title .sub { font-size: 13px; opacity: .8; margin: 2px 0 8px; }
+    #title ul { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.7; }
+    #title b { display: inline-block; min-width: 64px; }
+    #hero-card { left: 50%; bottom: 16px; transform: translateX(-50%); padding: 8px 18px; display: flex; gap: 14px; align-items: center; }
+    #hero-card .name { font-family: "Nanum Pen Script", serif; font-size: 30px; line-height: 1; }
+    #hero-card .role { font-size: 12px; opacity: .8; }
+    #hero-card .slots { display: flex; gap: 6px; }
+    #hero-card .slot {
+      width: 34px; height: 34px; border: 2px solid #3a2717; border-radius: 6px;
+      display: grid; place-items: center; font-size: 13px; font-weight: 700;
+      background: repeating-linear-gradient(45deg, #e2d2a6 0 4px, #d8c597 4px 8px); opacity: .55;
+    }
+    #cam-mode { font-size: 12px; margin-top: 2px; }
+    #minimap-frame {
+      position: fixed; z-index: 10; pointer-events: none;
+      outline: 3px solid #3a2717; outline-offset: 2px;
+      box-shadow: 0 0 0 7px #efe2bd, 0 0 0 9px #3a2717, 0 6px 0 9px rgba(30, 18, 8, .45);
+      border-radius: 2px;
+    }
+    #loading {
+      position: fixed; inset: 0; z-index: 20; display: grid; place-items: center;
+      background: #2a2018; color: #efe2bd; font-family: "Gowun Batang", serif; font-size: 18px;
+      transition: opacity .5s;
+    }
+    #loading.hide { opacity: 0; pointer-events: none; }
+    @media (max-width: 720px) {
+      #title { max-width: calc(100% - 64px); }
+      #hero-card .slots { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game"></div>
+
+  <div id="title" class="card">
+    <h1>잉크로드</h1>
+    <div class="sub">1단계 시제품 · 움직이는 지도</div>
+    <ul>
+      <li><b>클릭</b>그곳으로 걸어가기 (오른쪽·왼쪽 모두)</li>
+      <li><b>끌기</b>누른 채 움직이면 계속 따라가기</li>
+      <li><b>Space</b>내 영웅에게 카메라 맞추기</li>
+      <li><b>Y</b>카메라 고정 / 자유 이동 바꾸기</li>
+      <li><b>작은 지도</b>클릭하면 그곳으로 걸어가기</li>
+    </ul>
+  </div>
+
+  <div id="hero-card" class="card">
+    <div>
+      <div class="name">물결검 세아</div>
+      <div class="role">새벽 왕국 · 검사</div>
+      <div id="cam-mode"></div>
+    </div>
+    <div class="slots" title="기술은 2단계에서 열립니다">
+      <div class="slot">Q</div><div class="slot">W</div><div class="slot">E</div><div class="slot">R</div>
+    </div>
+  </div>
+
+  <div id="minimap-frame"></div>
+  <div id="loading">지도를 그리는 중…</div>
+
+  <script src="lib/phaser.min.js"></script>
+  <script src="src/map-data.js"></script>
+  <script src="src/pathfinding.js"></script>
+  <script src="src/map-art.js"></script>
+  <script src="src/game.js"></script>
+</body>
+</html>
