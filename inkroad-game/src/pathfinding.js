@@ -1,4 +1,4 @@
-// 잉크로드 - 길찾기
+// 잉크로드 - 길찾기 (영웅이 클릭한 곳까지 벽을 피해 가는 길)
 // 지도를 작은 칸(20픽셀)으로 나누고, 벽이 있는 칸을 "막힘"으로 표시합니다.
 // 클릭한 곳까지 막힌 칸을 피해 가장 짧은 길을 찾습니다(A* 방법).
 // 찾은 길은 지그재그가 되지 않도록, 똑바로 갈 수 있는 구간은 한 번에 잇습니다.
@@ -35,9 +35,8 @@ window.IR = window.IR || {};
         if (distToSegment(x, y, a[0], a[1], c[0], c[1]) < w.r + HERO_RADIUS) return true;
       }
     }
-    for (const t of m.towers) {
-      if (Math.hypot(x - t.x, y - t.y) < m.TOWER_RADIUS + HERO_RADIUS) return true;
-    }
+    // 망루는 부서질 수 있어서 여기서는 벽으로 치지 않습니다.
+    // (살아 있는 망루와 부딪히면 units.js 에서 살짝 밀어냅니다.)
     for (const mo of m.monsters) {
       if (Math.hypot(x - mo.x, y - mo.y) < mo.r + HERO_RADIUS) return true;
     }

@@ -582,41 +582,6 @@ window.IR = window.IR || {};
     }
   }
 
-  function drawTower(ctx, t, m, rnd) {
-    const color = m.bases[t.team].color;
-    const { x, y } = t;
-    ctx.save();
-    ctx.globalAlpha = 0.25;
-    ctx.fillStyle = '#2b2a1a';
-    ctx.beginPath(); ctx.ellipse(x + 8, y + 14, 30, 16, 0, 0, 6.28); ctx.fill();
-    ctx.globalAlpha = 1;
-    // 돌 받침
-    ctx.fillStyle = '#c9bea4';
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(x, y, 26, 0, 6.28); ctx.fill(); ctx.stroke();
-    // 탑 몸통 (진영 색)
-    ctx.fillStyle = color;
-    ctx.globalAlpha = 0.85;
-    ctx.beginPath(); ctx.arc(x, y - 6, 17, 0, 6.28); ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.stroke();
-    // 성가퀴 (탑 꼭대기 톱니)
-    ctx.fillStyle = '#efe2bd';
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * 6.28;
-      ctx.beginPath(); ctx.rect(x + Math.cos(a) * 17 - 3, y - 6 + Math.sin(a) * 17 - 3, 6, 6); ctx.fill(); ctx.stroke();
-    }
-    // 깃발
-    ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x, y - 44); ctx.stroke();
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    const dir = t.team === 'dawn' ? 1 : -1;
-    ctx.moveTo(x, y - 44); ctx.quadraticCurveTo(x + 12 * dir, y - 44, x + 22 * dir, y - 38); ctx.quadraticCurveTo(x + 12 * dir, y - 34, x, y - 32);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.restore();
-  }
-
   function drawBase(ctx, key, m, rnd) {
     const b = m.bases[key];
     const { x, y } = b;
@@ -640,20 +605,8 @@ window.IR = window.IR || {};
     ctx.globalAlpha = 0.45;
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(x, y, 100, 0, 6.28); ctx.fill();
-    // 심장석 (다이아몬드 모양 돌)
+    // 심장석 자체는 부서질 수 있는 물체라 unit-art.js 에서 따로 그립니다.
     ctx.globalAlpha = 1;
-    ctx.fillStyle = '#c9bea4';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.arc(x, y, 50, 0, 6.28); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = b.color;
-    ctx.beginPath();
-    ctx.moveTo(x, y - 40); ctx.lineTo(x + 24, y); ctx.lineTo(x, y + 40); ctx.lineTo(x - 24, y); ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    ctx.globalAlpha = 0.6;
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.moveTo(x - 4, y - 30); ctx.lineTo(x + 6, y - 8); ctx.lineTo(x - 10, y - 2); ctx.closePath();
-    ctx.fill();
     ctx.restore();
     label(ctx, b.name, x, y + 78, 32, 0.95);
   }
@@ -704,7 +657,6 @@ window.IR = window.IR || {};
     drawCamps(ctx, map, rnd);
     drawWoods(ctx, map, rnd, nav);
     drawMonsters(ctx, map, rnd);
-    map.towers.forEach((t) => drawTower(ctx, t, map, rnd));
     drawBase(ctx, 'dawn', map, rnd);
     drawBase(ctx, 'dusk', map, rnd);
     drawLabels(ctx, map);
@@ -712,64 +664,7 @@ window.IR = window.IR || {};
     return canvas;
   };
 
-  // 영웅 그림 (물결검 세아 - 새벽 왕국 검사)
-  IR.paintHero = function () {
-    const c = document.createElement('canvas');
-    c.width = 72; c.height = 84;
-    const ctx = c.getContext('2d');
-    const x = 36, y = 46;
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = INK;
-    // 망토
-    ctx.fillStyle = '#3d7fb8';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(x - 6, y - 14);
-    ctx.quadraticCurveTo(x - 24, y + 6, x - 18, y + 26);
-    ctx.quadraticCurveTo(x, y + 32, x + 18, y + 24);
-    ctx.quadraticCurveTo(x + 20, y + 4, x + 6, y - 14);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    ctx.globalAlpha = 0.35;
-    ctx.fillStyle = '#1f4e78';
-    ctx.beginPath();
-    ctx.moveTo(x + 2, y - 10); ctx.quadraticCurveTo(x + 18, y + 6, x + 16, y + 24); ctx.quadraticCurveTo(x + 6, y + 28, x + 2, y + 26); ctx.closePath();
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    // 검 (물결 모양 칼날)
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2;
-    ctx.fillStyle = '#d6e6ef';
-    ctx.beginPath();
-    ctx.moveTo(x + 14, y + 4);
-    ctx.quadraticCurveTo(x + 24, y - 6, x + 22, y - 16);
-    ctx.quadraticCurveTo(x + 30, y - 26, x + 30, y - 38);
-    ctx.lineTo(x + 34, y - 36);
-    ctx.quadraticCurveTo(x + 34, y - 24, x + 27, y - 14);
-    ctx.quadraticCurveTo(x + 28, y - 4, x + 18, y + 6);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x + 10, y + 2); ctx.lineTo(x + 22, y + 10); ctx.lineWidth = 3.2; ctx.stroke();
-    // 머리
-    ctx.lineWidth = 2.2;
-    ctx.fillStyle = '#f0d2b0';
-    ctx.beginPath(); ctx.arc(x, y - 22, 12, 0, 6.28); ctx.fill(); ctx.stroke();
-    // 머리카락
-    ctx.fillStyle = '#2d3e57';
-    ctx.beginPath();
-    ctx.moveTo(x - 13, y - 22);
-    ctx.quadraticCurveTo(x - 12, y - 38, x + 2, y - 36);
-    ctx.quadraticCurveTo(x + 14, y - 36, x + 13, y - 24);
-    ctx.quadraticCurveTo(x + 4, y - 30, x - 4, y - 26);
-    ctx.quadraticCurveTo(x - 8, y - 22, x - 13, y - 16);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    // 눈
-    ctx.fillStyle = INK;
-    ctx.beginPath(); ctx.arc(x + 5, y - 21, 1.8, 0, 6.28); ctx.fill();
-    return c;
-  };
-
+  // 다른 파일(unit-art.js)에서도 같은 붓·펜 도구를 쓰도록 내보냅니다.
+  IR.art = { INK, PAPER, FONT, wobble, tracePath, inkLine, blobPts, closedPath, wash, label };
   IR.MAP_FONT = FONT;
 })(window.IR);

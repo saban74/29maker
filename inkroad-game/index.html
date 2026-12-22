@@ -3,86 +3,211 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>잉크로드 · 1단계 시제품</title>
+  <title>잉크로드 · 2단계 시제품</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Nanum+Pen+Script&display=swap" rel="stylesheet">
   <style>
+    :root { --ink: #3a2717; --paper: #efe2bd; --paper2: #e2d2a6; --dawn: #3d7fb8; --dusk: #c4603a; --hp: #5fa04a; --mp: #6aa0e0; }
     html, body { margin: 0; height: 100%; overflow: hidden; background: #2a2018; }
-    #game { position: fixed; inset: 0; }
+    body { font-family: "Gowun Batang", serif; color: var(--ink); }
+    #game { position: fixed; inset: 0; transition: filter .6s; }
+    #game.dead { filter: grayscale(.75) sepia(.35); }
+    .hide { display: none !important; }
     .card {
-      position: fixed; z-index: 10; pointer-events: none;
-      background: #efe2bd; color: #3a2717;
-      border: 2px solid #3a2717; border-radius: 6px;
+      position: fixed; z-index: 10; background: var(--paper); border: 2px solid var(--ink); border-radius: 6px;
       box-shadow: 0 4px 0 rgba(30, 18, 8, .45), inset 0 0 18px rgba(140, 100, 50, .35);
-      font-family: "Gowun Batang", serif;
     }
-    #title { top: 16px; left: 16px; padding: 10px 16px 12px; max-width: 300px; }
-    #title h1 { margin: 0; font-family: "Nanum Pen Script", serif; font-weight: 400; font-size: 40px; line-height: 1; }
-    #title .sub { font-size: 13px; opacity: .8; margin: 2px 0 8px; }
-    #title ul { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.7; }
-    #title b { display: inline-block; min-width: 64px; }
-    #hero-card { left: 50%; bottom: 16px; transform: translateX(-50%); padding: 8px 18px; display: flex; gap: 14px; align-items: center; }
-    #hero-card .name { font-family: "Nanum Pen Script", serif; font-size: 30px; line-height: 1; }
-    #hero-card .role { font-size: 12px; opacity: .8; }
-    #hero-card .slots { display: flex; gap: 6px; }
-    #hero-card .slot {
-      width: 34px; height: 34px; border: 2px solid #3a2717; border-radius: 6px;
-      display: grid; place-items: center; font-size: 13px; font-weight: 700;
-      background: repeating-linear-gradient(45deg, #e2d2a6 0 4px, #d8c597 4px 8px); opacity: .55;
+    .pen { font-family: "Nanum Pen Script", serif; font-weight: 400; }
+    .bar { position: relative; height: 14px; background: #2a1c10; border: 1.5px solid var(--ink); border-radius: 3px; overflow: hidden; }
+    .bar > i { position: absolute; inset: 0 auto 0 0; display: block; transition: width .12s; }
+    .bar > span { position: absolute; inset: 0; text-align: center; font-size: 10.5px; line-height: 13px; color: #fff; text-shadow: 0 1px 1px #000; font-family: system-ui, sans-serif; }
+
+    /* 도움말 */
+    #help { top: 16px; left: 16px; padding: 10px 14px 12px; width: 270px; pointer-events: none; }
+    #help h1 { margin: 0; font-size: 36px; line-height: 1; }
+    #help .sub { font-size: 12px; opacity: .8; margin: 2px 0 6px; }
+    #help ul { margin: 0; padding: 0; list-style: none; font-size: 12.5px; line-height: 1.65; }
+    #help b { display: inline-block; min-width: 54px; }
+    #help .foot { font-size: 11.5px; opacity: .75; margin-top: 6px; }
+
+    /* 위쪽 가운데: 시간과 점수 */
+    #top { top: 12px; left: 50%; transform: translateX(-50%); padding: 4px 16px; display: flex; gap: 14px; align-items: center; pointer-events: none; font-size: 13px; }
+    #timer { font-size: 18px; font-weight: 700; font-family: system-ui, sans-serif; min-width: 52px; text-align: center; }
+    #score { font-size: 26px; line-height: 1; }
+    #score::before { content: "처치 "; font-size: 13px; font-family: "Gowun Batang", serif; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--ink); vertical-align: -1px; }
+
+    /* 오른쪽 위: 상대 영웅 */
+    #enemy { top: 16px; right: 16px; padding: 8px 12px; width: 230px; pointer-events: none; }
+    #enemy .row { display: flex; align-items: baseline; gap: 8px; }
+    #enemy .name { font-size: 26px; line-height: 1; }
+    #enemy .lv, #me .lv { background: var(--ink); color: var(--paper); border-radius: 4px; padding: 0 6px; font-size: 12px; font-weight: 700; }
+    #enemy .bar > i { background: var(--dusk); }
+    #e-status { font-size: 11.5px; opacity: .8; margin-top: 4px; }
+
+    /* 아래 가운데: 내 영웅 */
+    #me { left: 50%; bottom: 14px; transform: translateX(-50%); padding: 10px 14px; display: flex; gap: 14px; align-items: center; }
+    #me .who { width: 200px; }
+    #me .name { font-size: 28px; line-height: 1; }
+    #me .role { font-size: 11.5px; opacity: .8; margin: 2px 0 6px; }
+    #me .bar { margin-top: 4px; }
+    #hp-fill { background: var(--hp); }
+    #mp-fill { background: var(--mp); }
+    #me .xp { height: 5px; background: #2a1c10; border-radius: 3px; margin-top: 5px; overflow: hidden; }
+    #xp-fill { display: block; height: 100%; background: #d9a43c; transition: width .2s; }
+    #cam-mode { font-size: 11px; opacity: .7; margin-top: 4px; }
+    .slots { display: flex; gap: 8px; }
+    .slot {
+      position: relative; width: 50px; height: 50px; border: 2px solid var(--ink); border-radius: 8px;
+      background: radial-gradient(circle at 40% 35%, #fff6dc, var(--paper2)); display: grid; place-items: center; cursor: help;
     }
-    #cam-mode { font-size: 12px; margin-top: 2px; }
+    .slot .key { font-size: 18px; font-weight: 700; font-family: system-ui, sans-serif; }
+    .slot .nm { position: absolute; bottom: -17px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 10.5px; opacity: .8; }
+    .slot .cd { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(42, 28, 16, .62); border-radius: 0 0 6px 6px; }
+    .slot .cdt { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-weight: 700; font-family: system-ui, sans-serif; font-size: 17px; text-shadow: 0 1px 2px #000; }
+    .slot.nomana { box-shadow: inset 0 0 0 3px #6aa0e0; }
+    .slot.locked { opacity: .65; }
+    .slot.locked .cdt { font-size: 12px; }
+    .slot .tip {
+      display: none; position: absolute; bottom: 64px; left: 50%; transform: translateX(-50%); width: 210px;
+      background: var(--paper); border: 2px solid var(--ink); border-radius: 6px; padding: 8px 10px; font-size: 12px; line-height: 1.5;
+      box-shadow: 0 4px 0 rgba(30, 18, 8, .45); z-index: 30;
+    }
+    .slot:hover .tip { display: block; }
+    .slot.shake { animation: shake .3s; }
+    @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+    #slot-R { border-width: 3px; }
+
+    /* 작은 지도 테두리 */
     #minimap-frame {
-      position: fixed; z-index: 10; pointer-events: none;
-      outline: 3px solid #3a2717; outline-offset: 2px;
-      box-shadow: 0 0 0 7px #efe2bd, 0 0 0 9px #3a2717, 0 6px 0 9px rgba(30, 18, 8, .45);
-      border-radius: 2px;
+      position: fixed; z-index: 10; pointer-events: none; outline: 3px solid var(--ink); outline-offset: 2px;
+      box-shadow: 0 0 0 7px var(--paper), 0 0 0 9px var(--ink), 0 6px 0 9px rgba(30, 18, 8, .45); border-radius: 2px;
     }
-    #loading {
-      position: fixed; inset: 0; z-index: 20; display: grid; place-items: center;
-      background: #2a2018; color: #efe2bd; font-family: "Gowun Batang", serif; font-size: 18px;
-      transition: opacity .5s;
+
+    /* 알림 */
+    #toasts { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 15; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+    .toast { background: var(--paper); border: 2px solid var(--ink); border-radius: 6px; padding: 4px 14px; font-size: 14px; box-shadow: 0 3px 0 rgba(30, 18, 8, .4); transition: opacity .5s, transform .5s; }
+    .toast.big { font-family: "Nanum Pen Script", serif; font-size: 30px; padding: 2px 18px; }
+    .toast.out { opacity: 0; transform: translateY(-8px); }
+
+    #death { position: fixed; top: 38%; left: 50%; transform: translate(-50%, -50%); z-index: 12; text-align: center; color: var(--paper); pointer-events: none; text-shadow: 0 2px 6px #000; }
+    #death .pen { font-size: 46px; }
+    #death-time { font-size: 64px; font-weight: 700; font-family: system-ui, sans-serif; }
+
+    /* 시작·끝 화면 */
+    .screen { position: fixed; inset: 0; z-index: 25; display: grid; place-items: center; background: rgba(30, 20, 10, .72); }
+    .screen .card { position: static; padding: 24px 30px; max-width: 460px; text-align: center; }
+    .screen h2 { margin: 0; font-family: "Nanum Pen Script", serif; font-weight: 400; font-size: 64px; line-height: 1; }
+    .screen p { font-size: 14.5px; line-height: 1.7; margin: 10px 0; }
+    .screen .rules { text-align: left; font-size: 13px; line-height: 1.7; background: var(--paper2); border-radius: 6px; padding: 10px 14px; margin: 12px 0 16px; }
+    .btn {
+      font: inherit; font-size: 17px; font-weight: 700; color: var(--paper); background: var(--ink); border: 0; border-radius: 6px;
+      padding: 10px 22px; margin: 0 4px; cursor: pointer; box-shadow: 0 3px 0 rgba(0, 0, 0, .35);
     }
-    #loading.hide { opacity: 0; pointer-events: none; }
-    @media (max-width: 720px) {
-      #title { max-width: calc(100% - 64px); }
-      #hero-card .slots { display: none; }
+    .btn.alt { background: var(--dawn); }
+    .btn:hover { filter: brightness(1.15); }
+    #end-stats { display: grid; gap: 4px; margin: 14px 0 18px; font-size: 14px; }
+    #end-stats div { display: flex; justify-content: space-between; border-bottom: 1px dashed rgba(58, 39, 23, .35); padding: 2px 0; }
+
+    #loading { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: #2a2018; color: var(--paper); font-size: 18px; transition: opacity .5s; }
+    #loading.hide { display: grid !important; opacity: 0; pointer-events: none; }
+
+    @media (max-width: 900px) {
+      #help { display: none; }
+      #me .who { width: 150px; }
+      .slot { width: 40px; height: 40px; }
     }
   </style>
 </head>
 <body>
   <div id="game"></div>
 
-  <div id="title" class="card">
-    <h1>잉크로드</h1>
-    <div class="sub">1단계 시제품 · 움직이는 지도</div>
+  <div id="help" class="card">
+    <h1 class="pen">잉크로드</h1>
+    <div class="sub">2단계 시제품 · 혼자 하는 길 하나</div>
     <ul>
-      <li><b>클릭</b>그곳으로 걸어가기 (오른쪽·왼쪽 모두)</li>
-      <li><b>끌기</b>누른 채 움직이면 계속 따라가기</li>
-      <li><b>Space</b>내 영웅에게 카메라 맞추기</li>
-      <li><b>Y</b>카메라 고정 / 자유 이동 바꾸기</li>
-      <li><b>작은 지도</b>클릭하면 그곳으로 걸어가기</li>
+      <li><b>클릭</b>땅 = 걷기, 적 = 공격</li>
+      <li><b>Q W E R</b>마우스 쪽으로 기술</li>
+      <li><b>B</b>기지로 귀환 (4초)</li>
+      <li><b>S</b>멈추기</li>
+      <li><b>Space</b>내 영웅 보기</li>
+      <li><b>Y</b>카메라 고정 / 자유</li>
     </ul>
+    <div class="foot">H 키로 이 안내를 숨기거나 보입니다</div>
   </div>
 
-  <div id="hero-card" class="card">
-    <div>
-      <div class="name">물결검 세아</div>
+  <div id="top" class="card">
+    <span><span class="dot" style="background:var(--dawn)"></span> 새벽 왕국</span>
+    <span id="score" class="pen">0 : 0</span>
+    <span id="timer">00:00</span>
+    <span id="towers">망루 0 : 0</span>
+    <span>황혼 부족 <span class="dot" style="background:var(--dusk)"></span></span>
+  </div>
+
+  <div id="enemy" class="card">
+    <div class="row"><span class="name pen">덩굴활 키리</span><span class="lv" id="e-lvl">1</span></div>
+    <div class="bar"><i id="e-hp-fill"></i></div>
+    <div id="e-status">길로 가는 중</div>
+  </div>
+
+  <div id="me" class="card">
+    <div class="who">
+      <div><span class="name pen">물결검 세아</span> <span class="lv" id="lvl">1</span></div>
       <div class="role">새벽 왕국 · 검사</div>
+      <div class="bar"><i id="hp-fill"></i><span id="hp-text"></span></div>
+      <div class="bar"><i id="mp-fill"></i><span id="mp-text"></span></div>
+      <div class="xp" title="경험치"><i id="xp-fill"></i></div>
       <div id="cam-mode"></div>
     </div>
-    <div class="slots" title="기술은 2단계에서 열립니다">
-      <div class="slot">Q</div><div class="slot">W</div><div class="slot">E</div><div class="slot">R</div>
+    <div class="slots">
+      <div class="slot" id="slot-Q"><span class="key">Q</span><div class="cd"></div><div class="cdt"></div><span class="nm">물결 베기</span><div class="tip"></div></div>
+      <div class="slot" id="slot-W"><span class="key">W</span><div class="cd"></div><div class="cdt"></div><span class="nm">물방울 방패</span><div class="tip"></div></div>
+      <div class="slot" id="slot-E"><span class="key">E</span><div class="cd"></div><div class="cdt"></div><span class="nm">미끄러지기</span><div class="tip"></div></div>
+      <div class="slot" id="slot-R"><span class="key">R</span><div class="cd"></div><div class="cdt"></div><span class="nm">해일</span><div class="tip"></div></div>
     </div>
   </div>
 
   <div id="minimap-frame"></div>
+  <div id="toasts"></div>
+  <div id="death" class="hide"><div class="pen">다시 태어나기까지</div><div id="death-time">0</div></div>
+
+  <div id="start" class="screen">
+    <div class="card">
+      <h2>잉크로드</h2>
+      <p><b>물결검 세아</b>가 되어 가운데 다리길에서<br><b>덩굴활 키리</b>(컴퓨터)와 겨룹니다.</p>
+      <div class="rules">
+        · 30초마다 양쪽 기지에서 병사가 나와 가운데 길로 행군합니다.<br>
+        · 망루는 <b>바깥 → 안쪽 → 심장석 앞</b> 순서로만 부술 수 있어요.<br>
+        · 망루는 병사를 먼저 쏩니다. 병사를 앞세워 공격하세요.<br>
+        · 적 망루 밑에서 적 영웅을 때리면 망루가 나를 노립니다.<br>
+        · 6레벨이 되면 궁극기 <b>R 해일</b>이 열립니다.<br>
+        · <b>황혼 부족의 심장석</b>을 부수면 승리!
+      </div>
+      <button class="btn alt" data-diff="easy">쉬움으로 시작</button>
+      <button class="btn" data-diff="normal">보통으로 시작</button>
+    </div>
+  </div>
+
+  <div id="end" class="screen hide">
+    <div class="card">
+      <h2 id="end-title">승리!</h2>
+      <p id="end-sub"></p>
+      <div id="end-stats"></div>
+      <button class="btn" id="again">다시 하기</button>
+    </div>
+  </div>
+
   <div id="loading">지도를 그리는 중…</div>
 
   <script src="lib/phaser.min.js"></script>
   <script src="src/map-data.js"></script>
   <script src="src/pathfinding.js"></script>
   <script src="src/map-art.js"></script>
+  <script src="src/unit-art.js"></script>
+  <script src="src/heroes.js"></script>
+  <script src="src/units.js"></script>
+  <script src="src/ai.js"></script>
   <script src="src/game.js"></script>
 </body>
 </html>

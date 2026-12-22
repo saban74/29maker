@@ -84,14 +84,16 @@ window.IR = window.IR || {};
   ];
 
   // 망루 (길마다 진영당 2개 + 가운데 길 심장석 앞 1개)
+  // order: 0 = 바깥 망루, 1 = 안쪽 망루, 2 = 심장석 앞 망루. 작은 번호부터 차례로 부숴야 합니다.
   const towersDawn = [
-    [600, 190], [1150, 190],
-    [420, 800], [650, 800], [1150, 800],
-    [600, H - 190], [1150, H - 190],
+    { x: 1150, y: 190, lane: 'north', order: 0 }, { x: 600, y: 190, lane: 'north', order: 1 },
+    { x: 1150, y: 800, lane: 'mid', order: 0 }, { x: 650, y: 800, lane: 'mid', order: 1 }, { x: 420, y: 800, lane: 'mid', order: 2 },
+    { x: 1150, y: H - 190, lane: 'south', order: 0 }, { x: 600, y: H - 190, lane: 'south', order: 1 },
   ];
+  const flipLane = { north: 'south', south: 'north', mid: 'mid' };
   const towers = [
-    ...towersDawn.map((p) => ({ x: p[0], y: p[1], team: 'dawn' })),
-    ...towersDawn.map((p) => { const q = flip(p); return { x: q[0], y: q[1], team: 'dusk' }; }),
+    ...towersDawn.map((t) => ({ ...t, team: 'dawn' })),
+    ...towersDawn.map((t) => { const q = flip([t.x, t.y]); return { ...t, x: q[0], y: q[1], team: 'dusk', lane: flipLane[t.lane] }; }),
   ];
   const TOWER_RADIUS = 30;
   const CORE_RADIUS = 55;
@@ -103,5 +105,11 @@ window.IR = window.IR || {};
     W, H, rng, bases, lanes, LANE_WIDTH, river, zones, walls, camps, monsters,
     towers, TOWER_RADIUS, CORE_RADIUS, border,
     heroStart: { x: 300, y: 800 },
+    // 2단계: 병사는 가운데 길로만 다닙니다. 병사가 다닐 수 있는 위아래 폭.
+    minionBand: { y0: 705, y1: 895 },
+    spawn: {
+      dawn: { hero: { x: 300, y: 800 }, minion: { x: 270, y: 800 } },
+      dusk: { hero: { x: W - 300, y: 800 }, minion: { x: W - 270, y: 800 } },
+    },
   };
 })(window.IR);
