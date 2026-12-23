@@ -31,7 +31,23 @@ window.IR = window.IR || {};
         this.diff = b.dataset.odiff; this.broadcastLobby();
       }));
       document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => this.setMode(b.dataset.mode)));
-      $('ol-leave').addEventListener('click', () => location.reload());
+      $('ol-leave').addEventListener('click', () => { location.href = location.pathname; });
+      // 초대 주소(?room=코드)로 열었으면 '친구와 하기'로 바꾸고 코드를 채워 둠
+      const room = new URLSearchParams(location.search).get('room');
+      if (room) {
+        this.setMode('online');
+        $('ol-code').value = room.toUpperCase().slice(0, 4);
+        this.status('초대받은 방 코드가 들어 있어요. 이름을 확인하고 "들어가기"를 누르세요.');
+      }
+    }
+
+    // 친구에게 보낼 초대 주소 (인터넷 주소로 열었을 때만)
+    inviteLink(code) {
+      if (!/^https?:$/.test(location.protocol)) return '';
+      const q = new URLSearchParams(location.search);
+      q.delete('room');
+      q.set('room', code);
+      return `${location.origin}${location.pathname}?${q.toString()}`;
     }
 
     get inRoom() { return !!this.net && !!this.me; }
@@ -213,6 +229,17 @@ window.IR = window.IR || {};
       $('ol-connect').classList.add('hide');
       $('ol-room').classList.remove('hide');
       $('ol-codeview').textContent = code;
+      const link = this.inviteLink(code);
+      $('ol-invite').classList.toggle('hide', !link);
+      if (link) {
+        $('ol-link').value = link;
+        $('ol-copy').onclick = () => {
+          $('ol-link').select();
+          (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(
+            () => { $('ol-copy').textContent = '복사됨!'; },
+            () => { document.execCommand('copy'); $('ol-copy').textContent = '복사됨!'; });
+        };
+      }
       document.querySelectorAll('[data-mode]').forEach((b) => { b.disabled = true; });
       this.renderRoom();
     }

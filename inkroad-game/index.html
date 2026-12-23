@@ -151,6 +151,8 @@
     #ol-host-ctl, #ol-wait { margin-top: 12px; font-size: 14px; }
     #ol-host-ctl [data-odiff] { font: inherit; font-size: 13px; border: 2px solid var(--ink); background: var(--paper2); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
     #ol-host-ctl [data-odiff].on { background: var(--ink); color: var(--paper); }
+    #ol-invite { font-size: 12.5px; margin: -2px 0 8px; }
+    #ol-link { width: 300px !important; font-size: 12px !important; padding: 3px 6px !important; }
     #ol-count { font-size: 12.5px; opacity: .8; margin-top: 6px; }
     .mate .who { font-size: 10.5px; color: #2f6a2a; font-weight: 700; }
 
@@ -284,6 +286,7 @@
         </div>
         <div id="ol-room" class="hide">
           <div class="ol-code">방 코드 <b id="ol-codeview"></b> 친구에게 알려 주세요</div>
+          <div id="ol-invite" class="hide">초대 주소: <input id="ol-link" readonly> <button class="mini" id="ol-copy">복사</button></div>
           <div class="ol-teams"><div id="ol-dawn"></div><div id="ol-dusk"></div></div>
           <div id="ol-count"></div>
           <div id="ol-host-ctl">
