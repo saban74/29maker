@@ -37,9 +37,7 @@ window.IR = window.IR || {};
     }
     // 망루는 부서질 수 있어서 여기서는 벽으로 치지 않습니다.
     // (살아 있는 망루와 부딪히면 units.js 에서 살짝 밀어냅니다.)
-    for (const mo of m.monsters) {
-      if (Math.hypot(x - mo.x, y - mo.y) < mo.r + HERO_RADIUS) return true;
-    }
+    // 큰 괴수도 쓰러뜨릴 수 있어서 벽으로 치지 않습니다.
     for (const k in m.bases) {
       const base = m.bases[k];
       if (Math.hypot(x - base.x, y - base.y) < m.CORE_RADIUS + HERO_RADIUS) return true;

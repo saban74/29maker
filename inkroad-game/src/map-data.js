@@ -101,15 +101,77 @@ window.IR = window.IR || {};
   // 지도 가장자리는 울창한 숲이라 못 들어감
   const border = { left: 95, right: W - 95, top: 110, bottom: H - 110 };
 
+  // 길 이름표(key)를 붙여 둡니다.
+  lanes[0].key = 'north'; lanes[1].key = 'mid'; lanes[2].key = 'south';
+
+  // ── 길 재기 도구 ─────────────────────────────────
+  // 길 위의 위치를 "새벽 왕국 기지에서 몇 픽셀 걸어온 곳인가(s)"로 나타냅니다.
+  // 병사는 s 를 늘리며(새벽) 또는 줄이며(황혼) 길을 따라 행군합니다.
+  lanes.forEach((l) => {
+    l.segs = [];
+    let acc = 0;
+    for (let i = 0; i < l.pts.length - 1; i++) {
+      const [ax, ay] = l.pts[i], [bx, by] = l.pts[i + 1];
+      const len = Math.hypot(bx - ax, by - ay);
+      l.segs.push({ ax, ay, bx, by, len, s0: acc });
+      acc += len;
+    }
+    l.length = acc;
+  });
+  const laneByKey = {};
+  lanes.forEach((l) => { laneByKey[l.key] = l; });
+
+  // 점 (x,y) 에서 가장 가까운 길 위의 위치 → { s, x, y, d(떨어진 거리) }
+  function laneProject(key, x, y) {
+    const l = laneByKey[key];
+    let best = null;
+    for (const g of l.segs) {
+      const dx = g.bx - g.ax, dy = g.by - g.ay;
+      let t = ((x - g.ax) * dx + (y - g.ay) * dy) / (g.len * g.len);
+      t = Math.max(0, Math.min(1, t));
+      const px = g.ax + dx * t, py = g.ay + dy * t, d = Math.hypot(x - px, y - py);
+      if (!best || d < best.d) best = { s: g.s0 + t * g.len, x: px, y: py, d };
+    }
+    return best;
+  }
+  // 길 위 위치 s 의 좌표
+  function lanePoint(key, s) {
+    const l = laneByKey[key];
+    s = Math.max(0, Math.min(l.length, s));
+    for (const g of l.segs) {
+      if (s <= g.s0 + g.len) {
+        const t = (s - g.s0) / g.len;
+        return { x: g.ax + (g.bx - g.ax) * t, y: g.ay + (g.by - g.ay) * t };
+      }
+    }
+    const g = l.segs[l.segs.length - 1];
+    return { x: g.bx, y: g.by };
+  }
+
+  // 각 망루가 자기 길의 어디쯤(s)에 있는지
+  towers.forEach((t) => { t.s = laneProject(t.lane, t.x, t.y).s; });
+
+  // 숲 짐승 캠프와 큰 괴수 자리
+  const monsterSpots = [
+    ...camps.map(([x, y], i) => ({ id: `camp${i}`, kind: 'beast', x, y })),
+    { id: 'turtle', kind: 'turtle', x: monsters[0].x, y: monsters[0].y },
+    { id: 'golem', kind: 'golem', x: monsters[1].x, y: monsters[1].y },
+  ];
+
+  // 영웅 3명이 서는 자리 (기지 광장 안)
+  const heroSpots = (team) => {
+    const b = bases[team], dir = team === 'dawn' ? 1 : -1;
+    return [{ x: b.x + dir * 130, y: b.y - 50 }, { x: b.x + dir * 135, y: b.y }, { x: b.x + dir * 130, y: b.y + 50 }];
+  };
+
   IR.map = {
-    W, H, rng, bases, lanes, LANE_WIDTH, river, zones, walls, camps, monsters,
-    towers, TOWER_RADIUS, CORE_RADIUS, border,
+    W, H, rng, bases, lanes, laneByKey, laneProject, lanePoint, LANE_WIDTH, river, zones, walls, camps, monsters,
+    monsterSpots, towers, TOWER_RADIUS, CORE_RADIUS, border,
     heroStart: { x: 300, y: 800 },
-    // 2단계: 병사는 가운데 길로만 다닙니다. 병사가 다닐 수 있는 위아래 폭.
-    minionBand: { y0: 705, y1: 895 },
     spawn: {
-      dawn: { hero: { x: 300, y: 800 }, minion: { x: 270, y: 800 } },
-      dusk: { hero: { x: W - 300, y: 800 }, minion: { x: W - 270, y: 800 } },
+      dawn: { hero: { x: 300, y: 800 }, heroes: heroSpots('dawn') },
+      dusk: { hero: { x: W - 300, y: 800 }, heroes: heroSpots('dusk') },
     },
+    MINION_SPAWN_S: 110, // 기지에서 이만큼 떨어진 길 위에서 병사가 나옴
   };
 })(window.IR);

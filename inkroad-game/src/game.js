@@ -1,15 +1,17 @@
-// 잉크로드 - 2단계 "혼자 하는 길 하나"
-// 이 파일은 화면과 입력을 맡습니다. (전투 규칙은 units.js, 컴퓨터 상대는 ai.js)
+// 잉크로드 - 3단계 "온전한 지도 · 3대3"
+// 이 파일은 화면과 입력을 맡습니다. (전투 규칙은 units.js, 컴퓨터 영웅은 ai.js)
 //   - 클릭: 땅 = 걸어가기, 적 = 공격
 //   - Q W E R: 마우스가 가리키는 쪽으로 기술
-//   - B: 귀환, S: 멈춤, Space: 내 영웅 보기, Y: 카메라 고정/자유, H: 도움말
+//   - B: 귀환, S: 멈춤, P: 상점, Space: 내 영웅 보기, Y: 카메라 고정/자유, H: 도움말
 window.IR = window.IR || {};
 
 (function (IR) {
   const M = IR.map;
   const EDGE_PAN = 900;
   const MINI_W = 320, MINI_H = 160, MINI_PAD = 16;
-  const TEAM_HEX = { dawn: 0x4f8fc8, dusk: 0xc4603a };
+  const TEAM_HEX = { dawn: 0x4f8fc8, dusk: 0xc4603a, neutral: 0x8a7a5a };
+  const LANE_NAME = { north: '북쪽 산길', mid: '가운데 다리길', south: '남쪽 해안길' };
+  const CAT_COLOR = { 공격: '#b0402c', 방어: '#6b7a3a', 마법: '#5b4a9a', 이동: '#3d7fb8' };
   const $ = (id) => document.getElementById(id);
 
   class GameScene extends Phaser.Scene {
@@ -40,22 +42,20 @@ window.IR = window.IR || {};
       this.drawDebug();
       this.floatCount = 0;
 
-      // 전투 세계와 영웅
+      // 전투 세계 (영웅은 고르기 화면에서 고른 뒤 만듭니다)
       this.world = new IR.World(this, M, this.nav);
-      this.player = this.world.makeHero('sea', 'dawn', true);
-      this.enemy = this.world.makeHero('kiri', 'dusk', false);
-      this.ai = new IR.HeroAI(this.world, this.enemy);
+      this.ais = [];
       this.levelTexts = new Map();
-      [this.player, this.enemy].forEach((h) => {
-        const t = this.mainOnly(this.add.text(0, 0, '1', {
-          fontFamily: 'Gowun Batang, serif', fontSize: '13px', fontStyle: 'bold', color: '#efe2bd',
-          backgroundColor: '#3a2717', padding: { x: 4, y: 1 },
-        }).setOrigin(1, 0.5).setDepth(41));
-        this.levelTexts.set(h, t);
-      });
+      this.campTexts = {};
+      for (const spot of M.monsterSpots) {
+        this.campTexts[spot.id] = this.mainOnly(this.add.text(spot.x, spot.y, '', {
+          fontFamily: 'Gowun Batang, serif', fontSize: '22px', fontStyle: 'bold', color: '#3a2717',
+          stroke: '#efe2bd', strokeThickness: 4,
+        }).setOrigin(0.5).setDepth(8));
+      }
       this.bindWorldEvents();
 
-      cam.startFollow(this.player.sprite, true, 0.12, 0.12);
+      cam.centerOn(M.bases.dawn.x + 500, M.bases.dawn.y);
       this.camLocked = true;
       this.placeMinimap();
       this.scale.on('resize', () => this.placeMinimap());
@@ -68,15 +68,16 @@ window.IR = window.IR || {};
         if (p.isDown) this.onPointer(p, false);
         this.updateCursor(p);
       });
-      this.keys = this.input.keyboard.addKeys('Q,W,E,R,B,S,SPACE,Y,G,H');
+      this.keys = this.input.keyboard.addKeys('Q,W,E,R,B,S,P,SPACE,Y,G,H');
       ['Q', 'W', 'E', 'R'].forEach((k) => this.keys[k].on('down', () => this.playerCast(k)));
       this.keys.B.on('down', () => { if (this.world.started) this.world.startRecall(this.player); });
-      this.keys.S.on('down', () => this.world.commandStop(this.player));
-      this.keys.Y.on('down', () => this.toggleCamera());
+      this.keys.S.on('down', () => { if (this.player) this.world.commandStop(this.player); });
+      this.keys.Y.on('down', () => { if (this.player) this.toggleCamera(); });
       this.keys.G.on('down', () => this.debugGfx.setVisible(!this.debugGfx.visible));
       this.keys.H.on('down', () => $('help').classList.toggle('hide'));
+      this.keys.P.on('down', () => this.toggleShop());
 
-      this.setupHud();
+      this.setupSelect();
       this.hudAt = 0;
       this.timeScale = 1;
       $('loading').classList.add('hide');
@@ -84,13 +85,15 @@ window.IR = window.IR || {};
       // 시험·확인용 (개발자 도구에서 window.__ir 로 볼 수 있음)
       const scene = this;
       window.__ir = {
-        scene, world: this.world, player: this.player, enemy: this.enemy, ai: this.ai,
-        start: (d) => scene.startGame(d || 'normal'),
+        scene, world: this.world,
+        get player() { return scene.player; }, get ais() { return scene.ais; },
+        start: (d, hero, lane) => scene.startGame(d || 'normal', hero || 'sea', lane),
         step: (sec) => { for (let i = 0; i < Math.round(sec / 0.05); i++) scene.tick(0.05); },
         set timeScale(v) { scene.timeScale = v; },
         moveTo: (x, y) => scene.world.commandMove(scene.player, x, y),
         attack: (u) => scene.world.commandAttack(scene.player, u),
         cast: (k, x, y) => scene.world.castSkill(scene.player, k, x, y),
+        buy: (id) => scene.world.buyItem(scene.player, id),
       };
     }
 
@@ -98,12 +101,50 @@ window.IR = window.IR || {};
     mainOnly(obj) { this.mini.ignore(obj); return obj; }
 
     // ── 시작과 끝 ──────────────────────────────────────
-    startGame(difficulty) {
-      this.world.setDifficulty(difficulty);
-      this.ai.setDifficulty(difficulty);
-      this.world.started = true;
+    // 팀 짜기: 내가 고른 영웅은 새벽 왕국. 나머지 다섯 중 황혼 출신을 먼저 상대 팀(3명)으로.
+    makeTeams(heroKey, lane) {
+      const rest = IR.HERO_ORDER.filter((k) => k !== heroKey);
+      const dusk = rest.filter((k) => IR.HEROES[k].home === 'dusk');
+      const dawn = rest.filter((k) => IR.HEROES[k].home === 'dawn');
+      while (dusk.length < 3) dusk.push(dawn.pop());
+      while (dusk.length > 3) dawn.push(dusk.pop());
+      const assign = (keys, fixed) => {
+        // 길 3개에 한 명씩. 원래 좋아하는 길을 먼저 줍니다.
+        const free = ['north', 'mid', 'south'].filter((l) => !fixed || l !== fixed);
+        const out = {};
+        keys.forEach((k) => { const want = IR.HEROES[k].lane; if (free.includes(want)) { out[k] = want; free.splice(free.indexOf(want), 1); } });
+        keys.forEach((k) => { if (!out[k]) out[k] = free.shift(); });
+        return out;
+      };
+      return { dawn: [heroKey, ...dawn], dusk, dawnLanes: Object.assign({ [heroKey]: lane }, assign(dawn, lane)), duskLanes: assign(dusk) };
+    }
+
+    startGame(difficulty, heroKey, lane) {
+      const w = this.world;
+      lane = lane || IR.HEROES[heroKey].lane;
+      w.setDifficulty(difficulty);
+      const t = this.makeTeams(heroKey, lane);
+      t.dawn.forEach((k, i) => {
+        const h = w.makeHero(k, 'dawn', i === 0, i, t.dawnLanes[k]);
+        if (i === 0) this.player = h; else this.ais.push(new IR.HeroAI(w, h, 'normal'));
+      });
+      t.dusk.forEach((k, i) => {
+        const h = w.makeHero(k, 'dusk', false, i, t.duskLanes[k]);
+        this.ais.push(new IR.HeroAI(w, h, difficulty));
+      });
+      w.heroes.forEach((h) => {
+        const tx = this.mainOnly(this.add.text(0, 0, '1', {
+          fontFamily: 'Gowun Batang, serif', fontSize: '13px', fontStyle: 'bold', color: '#efe2bd',
+          backgroundColor: h.team === 'dawn' ? '#2c5a85' : '#8a3c20', padding: { x: 4, y: 1 },
+        }).setOrigin(1, 0.5).setDepth(41));
+        this.levelTexts.set(h, tx);
+      });
+      this.cameras.main.startFollow(this.player.sprite, true, 0.12, 0.12);
+      this.setupHud();
+      w.started = true;
       $('start').classList.add('hide');
       this.toast('황혼 부족의 심장석을 부수세요!', 'big');
+      this.toast(`${this.player.name} · ${LANE_NAME[lane]}`);
     }
 
     endGame(over) {
@@ -114,10 +155,11 @@ window.IR = window.IR || {};
       $('end-sub').textContent = win ? '황혼 부족의 심장석이 무너졌습니다.' : '새벽 왕국의 심장석이 무너졌습니다.';
       $('end-stats').innerHTML = [
         ['경기 시간', `${Math.floor(t / 60)}분 ${String(t % 60).padStart(2, '0')}초`],
-        ['적 영웅 처치 / 내가 쓰러짐', `${this.world.kills.dawn} / ${p.deaths}`],
+        ['팀 처치 (우리 : 상대)', `${this.world.kills.dawn} : ${this.world.kills.dusk}`],
+        ['나: 처치 / 쓰러짐 / 도움', `${p.heroKills} / ${p.deaths} / ${p.assists}`],
         ['병사 처치', `${p.cs}`],
-        ['부순 망루', `${this.world.towersDown.dusk}개`],
-        ['최종 레벨', `${p.level}`],
+        ['부순 망루 (우리 : 상대)', `${this.world.towersDown.dusk} : ${this.world.towersDown.dawn}`],
+        ['최종 레벨 · 아이템', `${p.level} · ${p.items.length}개`],
       ].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
       const core = over.core;
       this.cameras.main.stopFollow();
@@ -129,30 +171,43 @@ window.IR = window.IR || {};
     bindWorldEvents() {
       const w = this.world;
       w.on('step', ({ unit, angle }) => { if (unit.kind === 'hero') this.footprint(unit, angle); });
-      w.on('wave', ({ no }) => { if (no === 1) this.toast('병사들이 가운데 길로 출발했습니다'); });
+      w.on('wave', ({ no }) => { if (no === 1) this.toast('병사들이 세 갈래 길로 출발했습니다'); });
       w.on('levelup', ({ hero }) => {
         if (!hero.isPlayer) return;
         this.floatText(hero.x, hero.y - 100, `레벨 ${hero.level}!`, '#8a5a12', 34);
-        if (hero.level === 6) this.toast('궁극기 R 「해일」이 열렸습니다!', 'big');
+        if (hero.level === 6) this.toast(`궁극기 R 「${hero.def.skills.R.name}」이 열렸습니다!`, 'big');
       });
-      w.on('herokill', ({ victim }) => {
-        if (victim.isPlayer) this.toast('세아가 쓰러졌습니다…');
-        else this.toast('키리를 쓰러뜨렸습니다!', 'big');
+      w.on('herokill', ({ victim, killer }) => {
+        const by = killer ? `${killer.name} → ` : '';
+        if (victim.isPlayer) this.toast(`${by}내가 쓰러졌습니다…`);
+        else if (killer && killer.isPlayer) this.toast(`${victim.name}을(를) 쓰러뜨렸습니다! +300금`, 'big');
+        else this.toast(`${by}${victim.name} 쓰러짐`, victim.team === 'dusk' ? 'good' : 'bad');
       });
       w.on('towerdown', ({ tower }) => {
         this.burst(tower.x, tower.y, 90, TEAM_HEX[tower.team]);
-        this.cameras.main.shake(180, 0.004);
+        if (IR.dist(tower, this.cameras.main.midPoint) < 1000) this.cameras.main.shake(180, 0.004);
         const name = ['바깥', '안쪽', '심장석 앞'][tower.order];
-        if (tower.team === 'dusk') this.toast(`적의 ${name} 망루를 무너뜨렸습니다!`, 'big');
-        else this.toast(`우리 ${name} 망루가 무너졌습니다`);
-        if (tower.team === 'dusk' && tower.lane === 'mid' && tower.order === 2) this.toast('이제 적 심장석을 부술 수 있습니다!', 'big');
+        const where = tower.order === 2 ? '' : `${LANE_NAME[tower.lane]} `;
+        if (tower.team === 'dusk') this.toast(`적의 ${where}${name} 망루를 무너뜨렸습니다! (+150금)`, 'big');
+        else this.toast(`우리 ${where}${name} 망루가 무너졌습니다`, 'bad');
+        if (tower.team === 'dusk' && tower.order === 2) this.toast('이제 적 심장석을 부술 수 있습니다!', 'big');
+      });
+      w.on('monster', ({ monster, state, killer }) => {
+        if (!monster.big) return;
+        if (state === 'spawn') this.toast(`${monster.name}이(가) 나타났습니다`);
+        else if (killer) {
+          const ours = killer.team === 'dawn';
+          this.toast(`${ours ? '우리 팀' : '상대 팀'}이 ${monster.name}을(를) 잡았습니다! ${monster.def.reward}`, ours ? 'big' : 'bad');
+        }
       });
       w.on('recall', ({ hero, state }) => {
         if (!hero.isPlayer) return;
         if (state === 'cancel') this.toast('귀환이 끊겼습니다');
-        if (state === 'done') this.cameras.main.centerOn(hero.x, hero.y);
+        if (state === 'done') { this.cameras.main.centerOn(hero.x, hero.y); this.toast('기지입니다 · P 키로 상점'); }
       });
       w.on('respawn', ({ hero }) => { if (hero.isPlayer) this.cameras.main.centerOn(hero.x, hero.y); });
+      w.on('mask', ({ hero }) => { if (hero.isPlayer) this.floatText(hero.x, hero.y - 104, hero.mask === 'attack' ? '공격 가면' : '방어 가면', '#7a3418', 26); });
+      w.on('shop', ({ hero }) => { if (hero.isPlayer) this.renderShop(); });
       w.on('gameover', (over) => this.endGame(over));
     }
 
@@ -164,7 +219,7 @@ window.IR = window.IR || {};
     }
 
     onPointer(p, isClick) {
-      if (!this.world.started || this.world.over) return;
+      if (!this.world.started || this.world.over || !this.player.alive) return;
       const now = this.time.now;
       if (!isClick && now - this.lastRepath < 120) return;
       this.lastRepath = now;
@@ -193,7 +248,7 @@ window.IR = window.IR || {};
       if (!this.world.started || this.world.over) return;
       const wp = this.pointerWorld(this.input.activePointer);
       const r = this.world.castSkill(this.player, key, wp.x, wp.y);
-      const msg = { locked: '6레벨에 열립니다', cooldown: '아직 다시 쓸 수 없습니다', mana: '마나가 부족합니다', rooted: '덩굴에 묶여 움직일 수 없습니다', dead: '' }[r];
+      const msg = { locked: '6레벨에 열립니다', cooldown: '아직 다시 쓸 수 없습니다', mana: '마나가 부족합니다', rooted: '묶여서 움직일 수 없습니다', stunned: '기절했습니다', dead: '' }[r];
       if (msg) {
         this.floatText(this.player.x, this.player.y - 104, msg, '#6b5b45', 22);
         const slot = $(`slot-${key}`);
@@ -230,10 +285,11 @@ window.IR = window.IR || {};
       this.tweens.add({ targets: t, y: y - 34, alpha: 0, duration: 800, ease: 'Cubic.easeOut', onComplete: () => { t.destroy(); this.floatCount--; } });
     }
 
-    burst(x, y, r, color) {
+    burst(x, y, r, color, ringOnly) {
       const ring = this.mainOnly(this.add.circle(x, y, r).setStrokeStyle(6, color, 0.9).setDepth(31));
       ring.setScale(0.5);
       this.tweens.add({ targets: ring, scale: 1.15, alpha: 0, duration: 450, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
+      if (ringOnly) return;
       for (let i = 0; i < 10; i++) {
         const a = Math.random() * 6.28, d = r * (0.3 + Math.random() * 0.7);
         const dot = this.mainOnly(this.add.circle(x, y, 3 + Math.random() * 4, 0x3a2717, 0.8).setDepth(31));
@@ -263,13 +319,14 @@ window.IR = window.IR || {};
     // ── 매 순간 ────────────────────────────────────────
     tick(dt) {
       this.world.update(dt);
-      if (this.world.started && !this.world.over) this.ai.update();
+      if (this.world.started && !this.world.over) this.ais.forEach((a) => a.update(dt));
     }
 
     update(time, delta) {
       let dt = (Math.min(delta, 50) / 1000) * this.timeScale;
       while (dt > 0) { const s = Math.min(dt, 0.05); this.tick(s); dt -= s; }
       this.world.render();
+      if (!this.player) return;
       this.drawOverlays();
       this.updateCamera(Math.min(delta, 50) / 1000);
       if (time - this.hudAt > 100) { this.hudAt = time; this.updateHud(); }
@@ -314,9 +371,21 @@ window.IR = window.IR || {};
         g.strokeEllipse(p.target.x, p.target.y + 2, p.target.r * 2.6, p.target.r * 1.3);
       }
 
+      for (const h of w.heroes) {
+        if (!h.alive) continue;
+        g.lineStyle(h.isPlayer ? 3.5 : 2.5, h.isPlayer ? 0x5fa04a : TEAM_HEX[h.team], 0.85);
+        g.strokeEllipse(h.x, h.y + 2, 54, 22);
+      }
       for (const u of w.units) {
         if (!u.alive) continue;
         const s = u.st;
+        if (now < s.stunUntil) {
+          // 기절: 머리 위에 도는 별
+          for (let i = 0; i < 3; i++) {
+            const a = now * 5 + (i * Math.PI * 2) / 3, top = u.kind === 'hero' ? 72 : u.r * 1.8 + 20;
+            g.fillStyle(0xf3d36a, 1); g.fillCircle(u.x + Math.cos(a) * 18, u.y - top + Math.sin(a) * 6, 4);
+          }
+        }
         // 상태 고리
         if (now < s.rootUntil) { g.lineStyle(5, 0x4e6b37, 0.95); g.strokeEllipse(u.x, u.y + 2, u.r * 3, u.r * 1.4); }
         if (s.shield > 0 && now < s.shieldUntil) { g.lineStyle(4, 0x9fd3ee, 0.9); g.strokeCircle(u.x, u.y - 22, 34); }
@@ -356,12 +425,27 @@ window.IR = window.IR || {};
         else if (u.kind === 'tower') { md.fillStyle(col, 1); md.fillRect(u.x - 40, u.y - 40, 80, 80); md.lineStyle(10, 0x3a2717); md.strokeRect(u.x - 40, u.y - 40, 80, 80); }
         else if (u.kind === 'core') { md.fillStyle(col, 1); md.fillCircle(u.x, u.y, 90); md.lineStyle(14, 0x3a2717); md.strokeCircle(u.x, u.y, 90); }
       }
-      for (const h of [this.enemy, this.player]) {
-        if (!h.alive) continue;
-        md.fillStyle(h.isPlayer ? 0x5fa04a : TEAM_HEX[h.team], 1);
-        md.fillCircle(h.x, h.y, 70);
-        md.lineStyle(22, 0xffffff, 1);
-        md.strokeCircle(h.x, h.y, 70);
+      for (const u of w.units) {
+        if (u.kind !== 'monster' || !u.alive) continue;
+        md.fillStyle(0xe8d9a8, 1); md.fillCircle(u.x, u.y, u.big ? 80 : 45);
+        md.lineStyle(12, 0x3a2717); md.strokeCircle(u.x, u.y, u.big ? 80 : 45);
+      }
+      for (const h of w.heroes) {
+        if (!h.alive || h.isPlayer) continue;
+        md.fillStyle(TEAM_HEX[h.team], 1); md.fillCircle(h.x, h.y, 64);
+        md.lineStyle(18, 0xffffff, 1); md.strokeCircle(h.x, h.y, 64);
+      }
+      if (p.alive) {
+        md.fillStyle(0x5fa04a, 1); md.fillCircle(p.x, p.y, 76);
+        md.lineStyle(24, 0xffffff, 1); md.strokeCircle(p.x, p.y, 76);
+      }
+
+      // 숲 짐승·괴수가 다시 나타나기까지 남은 시간
+      for (const spot of M.monsterSpots) {
+        const at = w.monsterRespawn[spot.id], tx = this.campTexts[spot.id];
+        const show = at !== null && at - now < 600;
+        tx.setVisible(show);
+        if (show) tx.setText(String(Math.ceil(at - now)));
       }
     }
 
@@ -371,6 +455,7 @@ window.IR = window.IR || {};
       if (u.kind === 'minion') { bw = 34; bh = 5; by = u.y - 40; }
       else if (u.kind === 'hero') { bw = 66; bh = 8; by = u.y - 88; }
       else if (u.kind === 'tower') { bw = 76; bh = 7; by = u.y - 100; }
+      else if (u.kind === 'monster') { bw = u.big ? 100 : 46; bh = u.big ? 8 : 6; by = u.y - (u.big ? u.r * 2.2 : 52); }
       else { bw = 110; bh = 9; by = u.y - 72; }
       const bx = u.x - bw / 2;
       const locked = (u.kind === 'tower' || u.kind === 'core') && !w.isVulnerable(u);
@@ -402,20 +487,96 @@ window.IR = window.IR || {};
       }
     }
 
+    // ── 영웅 고르기 화면 ──────────────────────────────
+    setupSelect() {
+      const box = $('pick');
+      this.pick = { hero: 'sea', lane: 'mid' };
+      box.innerHTML = IR.HERO_ORDER.map((k) => {
+        const d = IR.HEROES[k];
+        return `<button class="pick" data-hero="${k}"><img src="${IR.heroPortraits[d.tex]}" alt=""><b class="pen">${d.name}</b><small>${d.role} · ${d.ranged ? '원거리' : '근거리'}</small></button>`;
+      }).join('');
+      const refresh = () => {
+        const d = IR.HEROES[this.pick.hero];
+        box.querySelectorAll('.pick').forEach((b) => b.classList.toggle('on', b.dataset.hero === this.pick.hero));
+        document.querySelectorAll('[data-lane]').forEach((b) => b.classList.toggle('on', b.dataset.lane === this.pick.lane));
+        $('pick-info').innerHTML = `<b>${d.name}</b> — ${d.intro}<br>` +
+          ['Q', 'W', 'E', 'R'].map((k) => `<span class="sk"><b>${k}</b> ${d.skills[k].name}</span>`).join(' ');
+      };
+      box.querySelectorAll('.pick').forEach((b) => b.addEventListener('click', () => {
+        this.pick.hero = b.dataset.hero; this.pick.lane = IR.HEROES[b.dataset.hero].lane; refresh();
+      }));
+      document.querySelectorAll('[data-lane]').forEach((b) => b.addEventListener('click', () => { this.pick.lane = b.dataset.lane; refresh(); }));
+      document.querySelectorAll('[data-diff]').forEach((btn) => btn.addEventListener('click', () => this.startGame(btn.dataset.diff, this.pick.hero, this.pick.lane)));
+      $('again').addEventListener('click', () => location.reload());
+      refresh();
+    }
+
     // ── 화면 글자판 (HTML) ───────────────────────────────
     setupHud() {
-      const d = this.player.def;
+      const p = this.player, d = p.def;
+      $('me-name').textContent = d.name;
+      $('me-role').textContent = `새벽 왕국 · ${d.role} · ${LANE_NAME[p.lane]}`;
+      $('me-face').src = IR.heroPortraits[d.tex];
       ['Q', 'W', 'E', 'R'].forEach((k) => {
         const s = d.skills[k];
         const el = $(`slot-${k}`);
+        el.querySelector('.nm').textContent = s.name;
         el.querySelector('.tip').innerHTML = `<b>${k} · ${s.name}</b><br>${s.desc}<br><small>마나 ${s.mana} · 다시 쓰기 ${s.cd}초${s.minLevel ? ` · ${s.minLevel}레벨부터` : ''}</small>`;
       });
-      document.querySelectorAll('[data-diff]').forEach((btn) => btn.addEventListener('click', () => this.startGame(btn.dataset.diff)));
-      $('again').addEventListener('click', () => location.reload());
+      // 팀 목록
+      $('teams').innerHTML = ['dawn', 'dusk'].map((team) => `<div class="team ${team}"><div class="tname">${team === 'dawn' ? '새벽 왕국' : '황혼 부족'}</div>` +
+        this.world.heroesOf(team).map((h) => `<div class="mate${h.isPlayer ? ' me' : ''}" id="mate-${h.id}"><img src="${IR.heroPortraits[h.def.tex]}" alt=""><div class="mi"><div><span class="mn">${h.name}</span> <span class="lv"></span></div><div class="bar thin"><i></i></div><div class="ms"></div></div></div>`).join('') + '</div>').join('');
+      // 아이템 칸
+      $('inv').innerHTML = Array.from({ length: 6 }, (_, i) => `<div class="item" data-i="${i}"></div>`).join('');
+      $('inv').querySelectorAll('.item').forEach((el) => el.addEventListener('contextmenu', (e) => { e.preventDefault(); this.sell(+el.dataset.i); }));
+      $('gold-btn').addEventListener('click', () => this.toggleShop());
+      $('shop-close').addEventListener('click', () => this.toggleShop(false));
+      this.renderShop();
+    }
+
+    itemTip(id) {
+      const it = IR.ITEMS[id];
+      const stats = Object.keys(IR.STAT_NAMES).filter((k) => it[k]).map((k) => `${IR.STAT_NAMES[k]} +${IR.PCT_STATS[k] ? Math.round(it[k] * 100) + '%' : it[k]}`).join(', ');
+      return `${it.name} — ${stats}${it.from ? ` (재료: ${IR.ITEMS[it.from].name})` : ''}`;
+    }
+
+    toggleShop(force) {
+      if (!this.player) return;
+      const el = $('shop');
+      const open = force === undefined ? el.classList.contains('hide') : force;
+      el.classList.toggle('hide', !open);
+      if (open) this.renderShop();
+    }
+
+    renderShop() {
+      const p = this.player, w = this.world;
+      if (!p) return;
+      const inBase = w.inBase(p);
+      $('shop-where').textContent = inBase ? '기지 안 · 살 수 있어요' : '기지에서만 살 수 있어요 (B 귀환)';
+      $('shop-where').classList.toggle('warn', !inBase);
+      $('shop-cols').innerHTML = IR.ITEM_CATS.map((cat) => `<div class="col"><h4 style="color:${CAT_COLOR[cat]}">${cat}</h4>` +
+        Object.keys(IR.ITEMS).filter((id) => IR.ITEMS[id].cat === cat).map((id) => {
+          const it = IR.ITEMS[id], price = w.priceOf(p, id), owned = p.items.includes(id);
+          const can = inBase && p.gold >= price && !owned;
+          return `<button class="buy${it.done ? ' done' : ''}${owned ? ' owned' : ''}" data-id="${id}" ${can ? '' : 'disabled'} title="${this.itemTip(id)}"><span>${it.name}</span><b>${owned ? '보유' : price}</b></button>`;
+        }).join('') + '</div>').join('');
+      $('shop-cols').querySelectorAll('.buy').forEach((b) => b.addEventListener('click', () => {
+        const r = w.buyItem(p, b.dataset.id);
+        const msg = { far: '기지에서만 살 수 있어요', gold: '금화가 부족해요', full: '아이템 칸이 가득 찼어요 (오른쪽 클릭으로 팔기)', boots: '신발(이동)은 하나만 가질 수 있어요' }[r];
+        if (msg) this.toast(msg);
+      }));
+      this.shopKey = `${inBase}|${Math.floor(p.gold / 10)}|${p.items.join()}`;
+    }
+
+    sell(i) {
+      const p = this.player, id = p.items[i];
+      if (!id) return;
+      if (this.world.sellItem(p, i) === 'ok') this.toast(`${IR.ITEMS[id].name}을(를) 팔았습니다 (+${Math.round(IR.ITEMS[id].cost * 0.6)}금)`);
+      else this.toast('기지에서만 팔 수 있어요');
     }
 
     updateHud() {
-      const w = this.world, p = this.player, e = this.enemy, now = w.time;
+      const w = this.world, p = this.player, now = w.time;
       $('hp-fill').style.width = `${(p.hp / p.maxHp) * 100}%`;
       $('hp-text').textContent = `${Math.ceil(p.hp)} / ${Math.round(p.maxHp)}`;
       $('mp-fill').style.width = `${(p.mp / p.maxMp) * 100}%`;
@@ -428,12 +589,38 @@ window.IR = window.IR || {};
         const locked = p.level < (s.minLevel || 1);
         el.classList.toggle('locked', locked);
         el.classList.toggle('nomana', !locked && p.mp < s.mana);
-        el.querySelector('.cd').style.height = locked ? '100%' : `${(left / s.cd) * 100}%`;
+        el.querySelector('.cd').style.height = locked ? '100%' : `${Math.min(1, left / (s.cd * (1 - (p.cdr || 0)))) * 100}%`;
         el.querySelector('.cdt').textContent = locked ? `${s.minLevel}Lv` : left > 0 ? Math.ceil(left) : '';
       });
-      $('e-hp-fill').style.width = e.alive ? `${(e.hp / e.maxHp) * 100}%` : '0%';
-      $('e-lvl').textContent = e.level;
-      $('e-status').textContent = e.alive ? this.ai.status : `다시 태어나기까지 ${Math.ceil(e.respawnAt - now)}초`;
+      $('gold').textContent = Math.floor(p.gold);
+      const buffs = Object.values(p.buffs).filter((b) => b.label).map((b) => `${b.label} ${Math.ceil(b.until - now)}초`);
+      if (p.key === 'jar') buffs.unshift(p.mask === 'attack' ? '공격 가면' : '방어 가면');
+      $('buffs').textContent = buffs.join(' · ');
+      const invKey = p.items.join();
+      if (invKey !== this.invKey) {
+        this.invKey = invKey;
+        $('inv').querySelectorAll('.item').forEach((el, i) => {
+          const id = p.items[i];
+          el.textContent = id ? IR.ITEMS[id].name.slice(0, 2) : '';
+          el.style.background = id ? CAT_COLOR[IR.ITEMS[id].cat] : '';
+          el.title = id ? `${this.itemTip(id)}\n오른쪽 클릭: 팔기 (기지 안)` : '빈 칸';
+          el.classList.toggle('full', !!id);
+        });
+      }
+      for (const h of w.heroes) {
+        const row = $(`mate-${h.id}`);
+        if (!row) continue;
+        row.querySelector('.lv').textContent = h.level;
+        row.querySelector('.bar i').style.width = h.alive ? `${(h.hp / h.maxHp) * 100}%` : '0%';
+        row.classList.toggle('dead', !h.alive);
+        const ai = this.ais.find((a) => a.h === h);
+        row.querySelector('.ms').textContent = !h.alive ? `부활 ${Math.ceil(h.respawnAt - now)}초` :
+          `${h.heroKills}/${h.deaths}/${h.assists}${ai ? ' · ' + ai.status : ''}`;
+      }
+      if (!$('shop').classList.contains('hide')) {
+        const key = `${w.inBase(p)}|${Math.floor(p.gold / 10)}|${p.items.join()}`;
+        if (key !== this.shopKey) this.renderShop();
+      }
       const t = Math.floor(now);
       $('timer').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
       $('score').textContent = `${w.kills.dawn} : ${w.kills.dusk}`;
@@ -448,7 +635,7 @@ window.IR = window.IR || {};
     toast(text, kind) {
       const box = $('toasts');
       const el = document.createElement('div');
-      el.className = 'toast' + (kind === 'big' ? ' big' : '');
+      el.className = 'toast' + (kind ? ' ' + kind : '');
       el.textContent = text;
       box.appendChild(el);
       while (box.children.length > 4) box.firstChild.remove();

@@ -340,10 +340,205 @@ window.IR = window.IR || {};
     return c;
   }
 
+
+  // ── 새 영웅들 (3단계) ─────────────────────────────
+  // 공통 몸통: 망토와 머리
+  function body(ctx, x, y, cloak, dark) {
+    ctx.fillStyle = cloak;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(x - 6, y - 14);
+    ctx.quadraticCurveTo(x - 23, y + 7, x - 17, y + 26);
+    ctx.quadraticCurveTo(x, y + 31, x + 16, y + 25);
+    ctx.quadraticCurveTo(x + 18, y + 4, x + 6, y - 14);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = dark;
+    ctx.beginPath();
+    ctx.moveTo(x + 2, y - 10); ctx.quadraticCurveTo(x + 16, y + 6, x + 14, y + 24); ctx.quadraticCurveTo(x + 6, y + 28, x + 2, y + 26); ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  function head(ctx, x, y, skin) {
+    ctx.lineWidth = 2.2;
+    ctx.fillStyle = skin;
+    ctx.beginPath(); ctx.arc(x, y - 22, 12, 0, 6.28); ctx.fill(); ctx.stroke();
+  }
+  function eye(ctx, x, y) {
+    ctx.fillStyle = INK;
+    ctx.beginPath(); ctx.arc(x + 5, y - 21, 1.8, 0, 6.28); ctx.fill();
+  }
+
+  function heroBran() { // 바위등 브란: 등에 성벽 조각, 덥수룩한 수염
+    const [c, ctx] = canvas(76, 88);
+    const x = 36, y = 50;
+    // 등의 성벽 조각
+    ctx.fillStyle = '#b6ad99';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.rect(x - 26, y - 34, 30, 40); ctx.fill(); ctx.stroke();
+    ctx.lineWidth = 1.2;
+    [[x - 26, y - 22, x + 4, y - 22], [x - 26, y - 10, x + 4, y - 10], [x - 12, y - 34, x - 12, y - 22], [x - 18, y - 22, x - 18, y - 10], [x - 6, y - 10, x - 6, y + 6]].forEach(([a, b, c2, d]) => {
+      ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c2, d); ctx.stroke();
+    });
+    ctx.fillStyle = '#efe2bd';
+    for (let i = 0; i < 3; i++) { ctx.lineWidth = 1.6; ctx.beginPath(); ctx.rect(x - 26 + i * 11, y - 40, 7, 6); ctx.fill(); ctx.stroke(); }
+    body(ctx, x + 2, y, '#7a6a4a', '#3f3424');
+    // 굵은 팔과 주먹
+    ctx.fillStyle = '#d9b48f'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x + 20, y + 4, 7, 0, 6.28); ctx.fill(); ctx.stroke();
+    head(ctx, x + 2, y, '#d9b48f');
+    // 수염
+    ctx.fillStyle = '#8a5a2a';
+    ctx.beginPath(); ctx.moveTo(x - 8, y - 20); ctx.quadraticCurveTo(x + 2, y - 2, x + 14, y - 18); ctx.quadraticCurveTo(x + 4, y - 14, x - 8, y - 20); ctx.fill(); ctx.stroke();
+    eye(ctx, x + 2, y);
+    return c;
+  }
+
+  function heroOren() { // 별잉크 오렌: 별 모자와 깃펜 지팡이
+    const [c, ctx] = canvas(72, 92);
+    const x = 34, y = 54;
+    body(ctx, x, y, '#5b4a9a', '#2c2350');
+    ctx.fillStyle = '#efe2bd';
+    [[x - 8, y + 8], [x + 4, y + 16], [x - 2, y - 2]].forEach(([sx, sy]) => { ctx.beginPath(); ctx.arc(sx, sy, 1.8, 0, 6.28); ctx.fill(); });
+    // 지팡이
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(x + 18, y + 24); ctx.lineTo(x + 22, y - 30); ctx.stroke();
+    const g = ctx.createRadialGradient(x + 22, y - 34, 1, x + 22, y - 34, 11);
+    g.addColorStop(0, '#fff8e6'); g.addColorStop(0.5, '#b9a8ff'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x + 22, y - 34, 11, 0, 6.28); ctx.fill();
+    head(ctx, x, y, '#f0d2b0');
+    eye(ctx, x, y);
+    // 뾰족한 별 모자
+    ctx.fillStyle = '#5b4a9a';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(x - 16, y - 28); ctx.quadraticCurveTo(x - 4, y - 36, x + 15, y - 28); ctx.lineTo(x + 2, y - 58); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f3d36a';
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 2.4 : 5.5; ctx.lineTo(x + 1 + Math.cos(a) * r, y - 41 + Math.sin(a) * r); }
+    ctx.closePath(); ctx.fill(); ctx.lineWidth = 1; ctx.stroke();
+    return c;
+  }
+
+  function heroMuga() { // 모닥불 무가: 털 두건과 불씨 지팡이
+    const [c, ctx] = canvas(72, 88);
+    const x = 34, y = 50;
+    body(ctx, x, y, '#b5502a', '#5e2410');
+    // 털 목도리
+    ctx.fillStyle = '#e9dcc0'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(x, y - 11, 13, 6, 0, 0, 6.28); ctx.fill(); ctx.stroke();
+    // 불씨 지팡이
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(x + 18, y + 24); ctx.lineTo(x + 20, y - 24); ctx.stroke();
+    ctx.fillStyle = '#f0a03a';
+    ctx.beginPath(); ctx.moveTo(x + 20, y - 44); ctx.quadraticCurveTo(x + 30, y - 32, x + 22, y - 24); ctx.quadraticCurveTo(x + 12, y - 30, x + 20, y - 44); ctx.fill(); ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.fillStyle = '#fff1b8';
+    ctx.beginPath(); ctx.moveTo(x + 21, y - 36); ctx.quadraticCurveTo(x + 25, y - 30, x + 21, y - 26); ctx.quadraticCurveTo(x + 17, y - 30, x + 21, y - 36); ctx.fill();
+    head(ctx, x, y, '#c8946a');
+    // 털 두건
+    ctx.fillStyle = '#8a6a48'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(x - 14, y - 18); ctx.quadraticCurveTo(x - 16, y - 40, x + 1, y - 38); ctx.quadraticCurveTo(x + 14, y - 37, x + 13, y - 26); ctx.quadraticCurveTo(x + 2, y - 31, x - 7, y - 26); ctx.closePath(); ctx.fill(); ctx.stroke();
+    eye(ctx, x, y);
+    // 얼굴의 불꽃 무늬
+    ctx.strokeStyle = '#f0a03a'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(x - 4, y - 16); ctx.lineTo(x, y - 20); ctx.lineTo(x + 3, y - 16); ctx.stroke();
+    return c;
+  }
+
+  function heroJar() { // 뿔가면 자르: 뿔 달린 가면과 휜 칼
+    const [c, ctx] = canvas(76, 90);
+    const x = 34, y = 52;
+    body(ctx, x, y, '#6e2a22', '#33100c');
+    // 휜 칼
+    ctx.fillStyle = '#d6e6ef'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x + 14, y + 6); ctx.quadraticCurveTo(x + 40, y - 6, x + 36, y - 36); ctx.quadraticCurveTo(x + 30, y - 12, x + 12, y + 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.lineWidth = 3.2; ctx.beginPath(); ctx.moveTo(x + 8, y + 2); ctx.lineTo(x + 18, y + 10); ctx.stroke();
+    head(ctx, x, y, '#c08a64');
+    // 가면
+    ctx.fillStyle = '#efe2bd'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x - 11, y - 30); ctx.quadraticCurveTo(x + 2, y - 36, x + 13, y - 30); ctx.lineTo(x + 11, y - 16); ctx.quadraticCurveTo(x + 1, y - 10, x - 9, y - 16); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = INK;
+    ctx.beginPath(); ctx.ellipse(x - 3, y - 23, 2.4, 3.2, 0, 0, 6.28); ctx.ellipse(x + 6, y - 23, 2.4, 3.2, 0, 0, 6.28); ctx.fill();
+    ctx.strokeStyle = '#b0402c'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(x + 1, y - 30); ctx.lineTo(x + 1, y - 18); ctx.stroke();
+    ctx.strokeStyle = INK;
+    // 뿔
+    ctx.fillStyle = '#e8dcc0'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x - 10, y - 30); ctx.quadraticCurveTo(x - 24, y - 38, x - 18, y - 52); ctx.quadraticCurveTo(x - 14, y - 40, x - 4, y - 33); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 12, y - 30); ctx.quadraticCurveTo(x + 26, y - 38, x + 20, y - 52); ctx.quadraticCurveTo(x + 16, y - 40, x + 6, y - 33); ctx.closePath(); ctx.fill(); ctx.stroke();
+    return c;
+  }
+
+  // ── 중립 괴수 ────────────────────────────────────
+  function monBeast() { // 숲 짐승: 뿔 달린 잉크 멧돼지
+    const [c, ctx] = canvas(76, 60);
+    const x = 38, y = 38;
+    ctx.globalAlpha = 0.25; ctx.fillStyle = '#2b2a1a';
+    ctx.beginPath(); ctx.ellipse(x + 4, y + 14, 28, 8, 0, 0, 6.28); ctx.fill();
+    ctx.globalAlpha = 1; ctx.lineWidth = 2.2;
+    ctx.fillStyle = '#5a4a3a';
+    [[x - 16, y + 10], [x - 6, y + 12], [x + 8, y + 12], [x + 18, y + 10]].forEach(([lx, ly]) => { ctx.beginPath(); ctx.rect(lx - 3, ly - 6, 6, 10); ctx.fill(); ctx.stroke(); });
+    ctx.fillStyle = '#6e5a44';
+    ctx.beginPath(); ctx.ellipse(x - 2, y, 24, 15, 0, 0, 6.28); ctx.fill(); ctx.stroke();
+    // 갈기
+    ctx.fillStyle = '#3a2717';
+    ctx.beginPath(); ctx.moveTo(x - 20, y - 8); for (let i = 0; i < 6; i++) ctx.lineTo(x - 18 + i * 6, y - 16 - (i % 2) * 5); ctx.lineTo(x + 14, y - 8); ctx.closePath(); ctx.fill();
+    // 머리와 엄니
+    ctx.fillStyle = '#6e5a44';
+    ctx.beginPath(); ctx.ellipse(x + 22, y + 2, 11, 9, 0, 0, 6.28); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f3ead0';
+    ctx.beginPath(); ctx.moveTo(x + 28, y + 6); ctx.quadraticCurveTo(x + 36, y + 2, x + 34, y - 6); ctx.quadraticCurveTo(x + 32, y + 2, x + 26, y + 3); ctx.fill(); ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.fillStyle = '#e8b04a';
+    ctx.beginPath(); ctx.arc(x + 24, y - 1, 2, 0, 6.28); ctx.fill();
+    return c;
+  }
+  function monTurtle() {
+    const [c, ctx] = canvas(130, 130);
+    IR.art.drawTurtle(ctx, 65, 72, IR.map.rng(5));
+    return c;
+  }
+  function monGolem() {
+    const [c, ctx] = canvas(140, 150);
+    IR.art.drawGolem(ctx, 70, 92);
+    return c;
+  }
+
+  function fxRock() {
+    const [c, ctx] = canvas(30, 30);
+    const pts = blobPts(15, 15, 11, 0.35, IR.map.rng(9), 8);
+    ctx.fillStyle = '#a49a86'; closedPath(ctx, pts); ctx.fill(); ctx.lineWidth = 2; ctx.stroke();
+    return c;
+  }
+  function fxStar() {
+    const [c, ctx] = canvas(30, 30);
+    const g = ctx.createRadialGradient(15, 15, 1, 15, 15, 14);
+    g.addColorStop(0, '#fff8e6'); g.addColorStop(0.45, '#9d8cff'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(15, 15, 14, 0, 6.28); ctx.fill();
+    ctx.fillStyle = '#f3d36a';
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 2.6 : 6.5; ctx.lineTo(15 + Math.cos(a) * r, 15 + Math.sin(a) * r); }
+    ctx.closePath(); ctx.fill(); ctx.lineWidth = 1; ctx.stroke();
+    return c;
+  }
+  function fxEmber() {
+    const [c, ctx] = canvas(30, 30);
+    const g = ctx.createRadialGradient(15, 15, 1, 15, 15, 14);
+    g.addColorStop(0, '#fff1b8'); g.addColorStop(0.5, '#f0a03a'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(15, 15, 14, 0, 6.28); ctx.fill();
+    return c;
+  }
+
   // 그림 이름 → { 그리는 함수, 기준점 }
   IR.TEX = {
     'hero-sea': { ox: 0.5, oy: 0.88 },
     'hero-kiri': { ox: 0.5, oy: 0.88 },
+    'hero-bran': { ox: 0.5, oy: 0.86 },
+    'hero-oren': { ox: 0.5, oy: 0.88 },
+    'hero-muga': { ox: 0.5, oy: 0.86 },
+    'hero-jar': { ox: 0.5, oy: 0.87 },
+    'mon-beast': { ox: 0.5, oy: 0.85 },
+    'mon-turtle': { ox: 0.5, oy: 0.8 },
+    'mon-golem': { ox: 0.5, oy: 0.84 },
     'minion-melee-dawn': { ox: 0.5, oy: 0.9 },
     'minion-melee-dusk': { ox: 0.5, oy: 0.9 },
     'minion-ranged-dawn': { ox: 0.5, oy: 0.9 },
@@ -361,8 +556,15 @@ window.IR = window.IR || {};
   IR.paintUnits = function (scene) {
     const rnd = IR.map.rng(77);
     const add = (key, cv) => scene.textures.addCanvas(key, cv);
-    add('hero-sea', heroSea());
-    add('hero-kiri', heroKiri());
+    const heroes = { 'hero-sea': heroSea(), 'hero-kiri': heroKiri(), 'hero-bran': heroBran(), 'hero-oren': heroOren(), 'hero-muga': heroMuga(), 'hero-jar': heroJar() };
+    IR.heroPortraits = {};
+    Object.keys(heroes).forEach((k) => { add(k, heroes[k]); IR.heroPortraits[k] = heroes[k].toDataURL(); });
+    add('mon-beast', monBeast());
+    add('mon-turtle', monTurtle());
+    add('mon-golem', monGolem());
+    add('fx-rock', fxRock());
+    add('fx-star', fxStar());
+    add('fx-ember', fxEmber());
     ['dawn', 'dusk'].forEach((t) => {
       add(`minion-melee-${t}`, minion(t, false));
       add(`minion-ranged-${t}`, minion(t, true));

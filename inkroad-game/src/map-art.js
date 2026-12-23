@@ -576,9 +576,8 @@ window.IR = window.IR || {};
       ctx.setLineDash([8, 8]);
       ctx.beginPath(); ctx.arc(mo.x, mo.y, 92, 0, 6.28); ctx.stroke();
       ctx.restore();
-      if (mo.kind === 'turtle') drawTurtle(ctx, mo.x, mo.y, rnd);
-      else drawGolem(ctx, mo.x, mo.y);
-      label(ctx, mo.name, mo.x, mo.y + 76, 30, 0.9);
+      // 괴수 그림은 쓰러뜨릴 수 있는 물체라 unit-art.js 에서 따로 그립니다. 여기는 둥지 표시와 이름만.
+      label(ctx, mo.name, mo.x, mo.y + 92, 30, 0.9);
     }
   }
 
@@ -665,6 +664,6 @@ window.IR = window.IR || {};
   };
 
   // 다른 파일(unit-art.js)에서도 같은 붓·펜 도구를 쓰도록 내보냅니다.
-  IR.art = { INK, PAPER, FONT, wobble, tracePath, inkLine, blobPts, closedPath, wash, label };
+  IR.art = { INK, PAPER, FONT, wobble, tracePath, inkLine, blobPts, closedPath, wash, label, drawTurtle, drawGolem };
   IR.MAP_FONT = FONT;
 })(window.IR);
