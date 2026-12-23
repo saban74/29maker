@@ -18,7 +18,6 @@ window.IR = window.IR || {};
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const edge = (a, b) => dist(a, b) - a.r - b.r;
   const other = (team) => (team === 'dawn' ? 'dusk' : 'dawn');
-  const PLAYER_TEAM = 'dawn';
   function distToSegment(px, py, ax, ay, bx, by) {
     const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
     let t = len2 ? ((px - ax) * dx + (py - ay) * dy) / len2 : 0;
@@ -49,6 +48,8 @@ window.IR = window.IR || {};
       this.listeners = {};
       this.nextId = 1;
       this.monsterRespawn = {};
+      this.aiWeakAll = false; // 온라인: 난이도가 모든 컴퓨터 영웅에게 적용
+      this.projId = 1;
       for (const spot of map.monsterSpots) this.monsterRespawn[spot.id] = IR.MONSTERS[spot.kind].first;
       this.buildStructures();
     }
@@ -90,11 +91,12 @@ window.IR = window.IR || {};
       }
     }
 
-    makeHero(key, team, isPlayer, slot, lane) {
+    // isPlayer: 이 컴퓨터 앞에 앉은 사람의 영웅, human: 사람이 조종하는 영웅(온라인 친구 포함)
+    makeHero(key, team, isPlayer, slot, lane, human) {
       const d = IR.HEROES[key];
       const sp = this.map.spawn[team].heroes[slot];
       const h = this.makeUnit({
-        kind: 'hero', key, def: d, name: d.name, team, isPlayer, slot, lane: lane || d.lane, tex: d.tex, x: sp.x, y: sp.y, r: 22,
+        kind: 'hero', key, def: d, name: d.name, team, isPlayer, human: human === undefined ? isPlayer : human, slot, lane: lane || d.lane, tex: d.tex, x: sp.x, y: sp.y, r: 22,
         level: 1, xp: 0, maxHp: d.hp, hp: d.hp, maxMp: d.mp, mp: d.mp, ranged: d.ranged, projTex: d.projTex, projSpeed: d.projSpeed || 1000,
         cd: { Q: 0, W: 0, E: 0, R: 0 }, respawnAt: 0, channel: null, dashState: null,
         deaths: 0, heroKills: 0, assists: 0, cs: 0, stepDist: 0, dmgHero: 0, dmgTaken: 0, healDone: 0, goldEarned: 0, facing: team === 'dawn' ? 1 : -1,
@@ -185,15 +187,24 @@ window.IR = window.IR || {};
       return it.from && h.items.includes(it.from) ? it.cost - IR.ITEMS[it.from].cost : it.cost;
     }
 
-    // 결과: 'ok' | 'far'(기지 밖) | 'gold' | 'full' | 'boots'
-    buyItem(h, id) {
+    // 살 수 있는지만 확인 (아무것도 바꾸지 않음). 결과: 'ok' | 'far'(기지 밖) | 'gold' | 'full' | 'boots'
+    checkBuy(h, id) {
       const it = IR.ITEMS[id];
+      if (!it) return 'none';
       if (!this.inBase(h)) return 'far';
       const hasFrom = it.from && h.items.includes(it.from);
       if (it.cat === '이동' && h.items.some((x) => IR.ITEMS[x].cat === '이동' && x !== it.from)) return 'boots';
       if (!hasFrom && h.items.length >= 6) return 'full';
+      if (h.gold < this.priceOf(h, id)) return 'gold';
+      return 'ok';
+    }
+
+    buyItem(h, id) {
+      const r = this.checkBuy(h, id);
+      if (r !== 'ok') return r;
+      const it = IR.ITEMS[id];
+      const hasFrom = it.from && h.items.includes(it.from);
       const price = this.priceOf(h, id);
-      if (h.gold < price) return 'gold';
       h.gold -= price;
       if (hasFrom) h.items.splice(h.items.indexOf(it.from), 1, id);
       else h.items.push(id);
@@ -292,7 +303,8 @@ window.IR = window.IR || {};
     }
 
     // 기술 쓰기. 결과: 'ok' | 'locked' | 'cooldown' | 'mana' | 'rooted' | 'stunned' | 'dead'
-    castSkill(h, key, tx, ty) {
+    // 쓸 수 있는지만 확인 (아무것도 바꾸지 않음)
+    checkCast(h, key) {
       const s = h.def.skills[key];
       if (!s) return 'none';
       if (!h.alive) return 'dead';
@@ -302,6 +314,13 @@ window.IR = window.IR || {};
       if (this.time < h.st.stunUntil) return 'stunned';
       if (s.isDash && this.time < h.st.rootUntil) return 'rooted';
       if (h.dashState) return 'busy';
+      return 'ok';
+    }
+
+    castSkill(h, key, tx, ty) {
+      const ok = this.checkCast(h, key);
+      if (ok !== 'ok') return ok;
+      const s = h.def.skills[key];
       h.mp -= s.mana;
       h.cd[key] = this.time + s.cd * (1 - (h.cdr || 0));
       this.cancelRecall(h);
@@ -313,7 +332,7 @@ window.IR = window.IR || {};
 
     // ── 기술 도구 ──────────────────────────────────────
     skillshot(o) {
-      const p = Object.assign({ kind: 'line', traveled: 0, hit: new Set() }, o);
+      const p = Object.assign({ id: this.projId++, kind: 'line', traveled: 0, hit: new Set() }, o);
       p.sprite = this.scene.add.image(p.x, p.y, o.tex).setDepth(30).setRotation(Math.atan2(o.dy, o.dx));
       this.scene.mainOnly(p.sprite);
       this.projectiles.push(p);
@@ -321,14 +340,14 @@ window.IR = window.IR || {};
 
     homing(src, target, dmg, tex, speed) {
       const y0 = src.kind === 'tower' ? src.y - 52 : src.kind === 'hero' ? src.y - 26 : src.y - 14;
-      const p = { kind: 'homing', src, target, dmg, x: src.x, y: y0, speed };
+      const p = { id: this.projId++, kind: 'homing', src, target, dmg, x: src.x, y: y0, speed, tex };
       p.sprite = this.scene.add.image(p.x, p.y, tex).setDepth(30);
       this.scene.mainOnly(p.sprite);
       this.projectiles.push(p);
     }
 
     area(o) {
-      const a = Object.assign({ start: this.time, at: this.time + o.delay }, o);
+      const a = Object.assign({ id: this.projId++, start: this.time, at: this.time + o.delay }, o);
       a.gfx = this.scene.add.graphics().setDepth(2);
       this.scene.mainOnly(a.gfx);
       this.areas.push(a);
@@ -341,7 +360,7 @@ window.IR = window.IR || {};
       u.path = [];
     }
 
-    ring(x, y, r, color) { this.scene.burst(x, y, r, color, true); }
+    ring(x, y, r, color) { this.scene.fx('burst', x, y, r, color, true); }
 
     applyStatus(t, o) {
       const s = t.st, now = this.time;
@@ -353,15 +372,19 @@ window.IR = window.IR || {};
       if (o.haste) { s.haste = o.haste; s.hasteUntil = now + o.hasteDur; }
     }
 
+    // 떠오르는 글자: 관련된 사람 영웅(units 중 human)에게만 보입니다. redFor 영웅에게는 빨간색.
+    say(x, y, text, color, size, units, redFor) {
+      const ids = units.filter((u) => u && u.human).map((u) => u.id);
+      if (ids.length) this.scene.fx('text', x, y, text, color, size, ids, redFor ? redFor.id : 0);
+    }
+
     heal(src, dst, amount) {
       if (!dst.alive) return;
       const before = dst.hp;
       dst.hp = Math.min(dst.maxHp, dst.hp + amount);
       const got = dst.hp - before;
       if (src && src.kind === 'hero') src.healDone += got;
-      if (got >= 1 && (dst.isPlayer || (src && src.isPlayer) || dst.team === PLAYER_TEAM)) {
-        this.scene.floatText(dst.x, dst.y - 92, `+${Math.round(got)}`, '#3f8a2e', 22);
-      }
+      if (got >= 1) this.say(dst.x, dst.y - 92, `+${Math.round(got)}`, '#3f8a2e', 22, [dst, src]);
     }
 
     // ── 피해와 쓰러짐 ──────────────────────────────────
@@ -371,7 +394,7 @@ window.IR = window.IR || {};
       if (this.isStructure(dst) && !this.isVulnerable(dst)) {
         if (!dst.protMsgAt || this.time - dst.protMsgAt > 1.2) {
           dst.protMsgAt = this.time;
-          if (src && src.isPlayer) this.scene.floatText(dst.x, dst.y - 70, '보호됨 · 앞 망루부터', '#6b5b45', 22);
+          if (src) this.say(dst.x, dst.y - 70, '보호됨 · 앞 망루부터', '#6b5b45', 22, [src]);
         }
         return 0;
       }
@@ -379,7 +402,7 @@ window.IR = window.IR || {};
       const skill = opts && opts.skill;
       if (src && src.kind === 'hero') {
         if (skill) a *= 1 + (src.sp || 0);
-        if (!src.isPlayer && src.team !== PLAYER_TEAM) a *= this.aiMult;
+        if (!src.human && (this.aiWeakAll || src.team === 'dusk')) a *= this.aiMult;
       }
       a *= 100 / (100 + Math.max(0, dst.armor || 0));
       const s = dst.st;
@@ -401,9 +424,8 @@ window.IR = window.IR || {};
         if (dst.kind === 'monster' && (!dst.target || !dst.target.alive)) dst.target = src;
         if (!skill && src.lifesteal > 0) this.heal(src, src, a * src.lifesteal);
       }
-      if ((src && src.isPlayer) || dst.isPlayer) {
-        const col = dst.isPlayer ? '#b0402c' : skill ? '#2f6fa8' : '#3a2717';
-        this.scene.floatText(dst.x + (Math.random() - 0.5) * 20, dst.y - (dst.kind === 'hero' ? 80 : 46), String(Math.round(a)), col, skill ? 26 : 21);
+      if ((src && src.human) || dst.human) {
+        this.say(dst.x + (Math.random() - 0.5) * 20, dst.y - (dst.kind === 'hero' ? 80 : 46), String(Math.round(a)), skill ? '#2f6fa8' : '#3a2717', skill ? 26 : 21, [src, dst], dst);
       }
       if (src && src.kind === 'hero' && dst.kind === 'hero') this.heroAggression(src, dst);
       if (dst.hp <= 0) this.kill(dst, src);
@@ -433,7 +455,7 @@ window.IR = window.IR || {};
     giveGold(h, n, x, y) {
       h.gold += n;
       h.goldEarned += n;
-      if (h.isPlayer && n >= 10) this.scene.floatText(x == null ? h.x : x, (y == null ? h.y : y) - 60, `+${Math.round(n)}금`, '#a07a12', 20);
+      if (n >= 10) this.say(x == null ? h.x : x, (y == null ? h.y : y) - 60, `+${Math.round(n)}금`, '#a07a12', 20, [h]);
     }
 
     kill(dst, src) {
@@ -693,7 +715,7 @@ window.IR = window.IR || {};
         this.homing(u, t, u.ad, u.projTex, u.projSpeed);
       } else {
         this.damage(u, t, u.ad);
-        if (u.kind === 'hero' || u.kind === 'monster') this.scene.slashFx(u, t);
+        if (u.kind === 'hero' || u.kind === 'monster') this.scene.fx('slash', u.id, t.id);
       }
       u.lastAttackAt = this.time;
     }
@@ -894,7 +916,7 @@ window.IR = window.IR || {};
             if (this.hostile(a.owner, e) && !this.isStructure(e)) { if (dist(a, e) <= a.r + e.r * 0.5) a.onHit(e); }
             else if (a.onAlly && e.kind === 'hero' && e.team === a.owner.team && dist(a, e) <= a.r + e.r) a.onAlly(e);
           }
-          this.scene.burst(a.x, a.y, a.r, a.color);
+          this.scene.fx('burst', a.x, a.y, a.r, a.color);
           g.destroy();
           a.done = true;
         }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>잉크로드 · 3단계 시제품</title>
+  <title>잉크로드 · 4단계 시제품</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Nanum+Pen+Script&display=swap" rel="stylesheet">
@@ -127,6 +127,32 @@
     .lanes { margin: 8px 0 12px; font-size: 13px; }
     .lanes button { font: inherit; font-size: 13px; border: 2px solid var(--ink); background: var(--paper2); border-radius: 6px; padding: 4px 10px; margin: 0 3px; cursor: pointer; }
     .lanes button.on { background: var(--ink); color: var(--paper); }
+    .pick.taken { opacity: .35; cursor: not-allowed; filter: grayscale(1); }
+    .modes { display: flex; justify-content: center; gap: 6px; margin: 6px 0 2px; }
+    .modes button { font: inherit; font-size: 15px; font-weight: 700; border: 2px solid var(--ink); background: var(--paper2); border-radius: 18px; padding: 4px 18px; cursor: pointer; }
+    .modes button.on { background: var(--ink); color: var(--paper); }
+    .modes button:disabled { cursor: default; }
+    #ol-connect { display: grid; gap: 10px; justify-items: center; margin: 8px 0 4px; }
+    #ol-connect .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 14px; }
+    #online-panel input { font: inherit; font-size: 16px; border: 2px solid var(--ink); border-radius: 6px; padding: 6px 10px; background: #fff6dc; width: 120px; }
+    #ol-code { text-transform: uppercase; letter-spacing: 4px; width: 100px !important; text-align: center; }
+    #ol-status { font-size: 13px; min-height: 18px; }
+    #ol-status.warn { color: #b0402c; font-weight: 700; }
+    .ol-code { font-size: 14px; margin: 4px 0 8px; }
+    .ol-code b { font-family: system-ui, sans-serif; font-size: 30px; letter-spacing: 6px; background: #fff6dc; border: 2px dashed var(--ink); border-radius: 8px; padding: 0 12px; margin: 0 6px; vertical-align: -4px; }
+    .ol-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; text-align: left; }
+    .ol-teams h4 { margin: 0 0 4px; font-size: 15px; }
+    .ol-teams h4.dawn { color: var(--dawn); } .ol-teams h4.dusk { color: var(--dusk); }
+    .seat { display: flex; gap: 8px; align-items: center; background: var(--paper2); border-radius: 6px; padding: 3px 8px; margin-bottom: 4px; font-size: 13px; min-height: 40px; }
+    .seat img { width: 32px; height: 38px; object-fit: contain; }
+    .seat.me { box-shadow: inset 0 0 0 2px #5fa04a; }
+    .seat.empty { opacity: .6; font-size: 12px; justify-content: center; }
+    .mini { font: inherit; font-size: 12px; border: 1.5px solid var(--ink); background: #fff6dc; border-radius: 5px; padding: 2px 8px; cursor: pointer; }
+    #ol-host-ctl, #ol-wait { margin-top: 12px; font-size: 14px; }
+    #ol-host-ctl [data-odiff] { font: inherit; font-size: 13px; border: 2px solid var(--ink); background: var(--paper2); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+    #ol-host-ctl [data-odiff].on { background: var(--ink); color: var(--paper); }
+    #ol-count { font-size: 12.5px; opacity: .8; margin-top: 6px; }
+    .mate .who { font-size: 10.5px; color: #2f6a2a; font-weight: 700; }
 
     /* 상점 */
     #shop { left: 50%; top: 50%; transform: translate(-50%, -54%); z-index: 20; padding: 10px 16px 14px; width: 680px; }
@@ -169,7 +195,7 @@
 
   <div id="help" class="card">
     <h1 class="pen">잉크로드</h1>
-    <div class="sub">3단계 시제품 · 온전한 지도 3대3</div>
+    <div class="sub">4단계 시제품 · 친구와 함께 3대3</div>
     <ul>
       <li><b>클릭</b>땅 = 걷기, 적 = 공격</li>
       <li><b>Q W E R</b>마우스 쪽으로 기술</li>
@@ -228,20 +254,46 @@
   <div id="start" class="screen">
     <div class="card">
       <h2>잉크로드</h2>
-      <p>영웅을 골라 <b>컴퓨터 팀원 2명</b>과 함께 <b>컴퓨터 상대 3명</b>과 겨룹니다. (3대3)</p>
+      <div class="modes"><button data-mode="solo" class="on">혼자 하기</button><button data-mode="online">친구와 하기</button></div>
       <div id="pick"></div>
       <div id="pick-info"></div>
       <div class="lanes">내가 갈 길:
         <button data-lane="north">북쪽 산길</button><button data-lane="mid">가운데 다리길</button><button data-lane="south">남쪽 해안길</button>
       </div>
-      <div class="rules">
-        · 세 갈래 길로 30초마다 병사가 행군합니다. 병사를 잡으면 <b>금화</b>, 금화로 기지 상점(P)에서 <b>아이템</b>을 삽니다.<br>
-        · 망루는 <b>바깥 → 안쪽</b> 순서. 어느 길이든 안쪽 망루를 하나 부수면 <b>심장석 앞 망루</b>, 그다음 <b>심장석</b>을 부술 수 있어요.<br>
-        · 숲의 <b>짐승</b>은 금화·경험치를 줍니다. 강의 <b>먹물 거북</b>(2분)은 팀 전체를 강하게, <b>나침반 골렘</b>(10분)은 우리 병사를 강하게 해 줘요.<br>
-        · 적 망루 밑에서 적 영웅을 때리면 망루가 나를 노립니다. 6레벨에 궁극기 <b>R</b>이 열립니다.
+
+      <div id="solo-panel">
+        <p>고른 영웅으로 <b>컴퓨터 팀원 2명</b>과 함께 <b>컴퓨터 상대 3명</b>과 겨룹니다. (3대3)</p>
+        <div class="rules">
+          · 세 갈래 길로 30초마다 병사가 행군합니다. 병사를 잡으면 <b>금화</b>, 금화로 기지 상점(P)에서 <b>아이템</b>을 삽니다.<br>
+          · 망루는 <b>바깥 → 안쪽</b> 순서. 어느 길이든 안쪽 망루를 하나 부수면 <b>심장석 앞 망루</b>, 그다음 <b>심장석</b>을 부술 수 있어요.<br>
+          · 숲의 <b>짐승</b>은 금화·경험치를 줍니다. 강의 <b>먹물 거북</b>(2분)은 팀 전체를 강하게, <b>나침반 골렘</b>(10분)은 우리 병사를 강하게 해 줘요.<br>
+          · 적 망루 밑에서 적 영웅을 때리면 망루가 나를 노립니다. 6레벨에 궁극기 <b>R</b>이 열립니다.
+        </div>
+        <button class="btn alt" data-diff="easy">쉬움으로 시작</button>
+        <button class="btn" data-diff="normal">보통으로 시작</button>
       </div>
-      <button class="btn alt" data-diff="easy">쉬움으로 시작</button>
-      <button class="btn" data-diff="normal">보통으로 시작</button>
+
+      <div id="online-panel" class="hide">
+        <div id="ol-connect">
+          <div class="row">내 이름 <input id="ol-name" maxlength="8"></div>
+          <div class="row">
+            <button class="btn" id="ol-host">방 만들기</button>
+            <span>또는 방 코드</span><input id="ol-code" maxlength="4" placeholder="ABCD"><button class="btn alt" id="ol-join">들어가기</button>
+          </div>
+          <div id="ol-status">방을 만든 사람(방장)이 방 코드를 친구에게 알려 주면, 친구는 그 코드로 들어옵니다.</div>
+        </div>
+        <div id="ol-room" class="hide">
+          <div class="ol-code">방 코드 <b id="ol-codeview"></b> 친구에게 알려 주세요</div>
+          <div class="ol-teams"><div id="ol-dawn"></div><div id="ol-dusk"></div></div>
+          <div id="ol-count"></div>
+          <div id="ol-host-ctl">
+            컴퓨터 난이도: <button data-odiff="easy">쉬움</button> <button data-odiff="normal">보통</button>
+            &nbsp; <button class="btn" id="ol-start">경기 시작</button>
+          </div>
+          <div id="ol-wait">방장이 경기를 시작하기를 기다리는 중… (컴퓨터 난이도: <span id="ol-diffview"></span>)</div>
+          <p style="font-size:12px;margin:8px 0 0"><button class="mini" id="ol-leave">방 나가기</button> · 위에서 영웅과 길을 바꿀 수 있어요. 회색 영웅은 다른 사람이 고른 영웅입니다.</p>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -264,6 +316,10 @@
   <script src="src/heroes.js"></script>
   <script src="src/units.js"></script>
   <script src="src/ai.js"></script>
+  <script src="lib/peerjs.min.js"></script>
+  <script src="src/net.js"></script>
+  <script src="src/sync.js"></script>
+  <script src="src/lobby.js"></script>
   <script src="src/game.js"></script>
 </body>
 </html>
