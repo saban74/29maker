@@ -158,6 +158,9 @@ window.IR = window.IR || {};
         ['팀 처치 (우리 : 상대)', `${this.world.kills.dawn} : ${this.world.kills.dusk}`],
         ['나: 처치 / 쓰러짐 / 도움', `${p.heroKills} / ${p.deaths} / ${p.assists}`],
         ['병사 처치', `${p.cs}`],
+        ['적 영웅에게 준 피해', `${Math.round(p.dmgHero).toLocaleString()}`],
+        ...(p.healDone > 50 ? [['아군 회복', `${Math.round(p.healDone).toLocaleString()}`]] : []),
+        ['번 금화', `${Math.round(p.goldEarned).toLocaleString()}`],
         ['부순 망루 (우리 : 상대)', `${this.world.towersDown.dusk} : ${this.world.towersDown.dawn}`],
         ['최종 레벨 · 아이템', `${p.level} · ${p.items.length}개`],
       ].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');

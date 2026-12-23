@@ -97,7 +97,7 @@ window.IR = window.IR || {};
         kind: 'hero', key, def: d, name: d.name, team, isPlayer, slot, lane: lane || d.lane, tex: d.tex, x: sp.x, y: sp.y, r: 22,
         level: 1, xp: 0, maxHp: d.hp, hp: d.hp, maxMp: d.mp, mp: d.mp, ranged: d.ranged, projTex: d.projTex, projSpeed: d.projSpeed || 1000,
         cd: { Q: 0, W: 0, E: 0, R: 0 }, respawnAt: 0, channel: null, dashState: null,
-        deaths: 0, heroKills: 0, assists: 0, cs: 0, stepDist: 0, facing: team === 'dawn' ? 1 : -1,
+        deaths: 0, heroKills: 0, assists: 0, cs: 0, stepDist: 0, dmgHero: 0, dmgTaken: 0, healDone: 0, goldEarned: 0, facing: team === 'dawn' ? 1 : -1,
         gold: U.START_GOLD, items: [], buffs: {}, mask: 'attack', attackers: {},
       });
       h.shadow = this.scene.add.ellipse(h.x, h.y + 2, 40, 16, 0x2b2a1a, 0.28).setDepth(9);
@@ -153,7 +153,7 @@ window.IR = window.IR || {};
         for (const k in bf.stats) b[k] = (b[k] || 0) + bf.stats[k];
       }
       if (h.key === 'jar') { // 자르의 가면
-        if (h.mask === 'attack') { b.adPct += 0.2; b.as += 0.15; } else { b.armor += 30; b.regen += 6; }
+        if (h.mask === 'attack') { b.adPct += 0.25; b.as += 0.2; } else { b.armor += 40; b.regen += 8; }
       }
       h.ad = (d.ad + d.adL * L + (it.ad || 0)) * (1 + b.adPct);
       h.as = d.as * (1 + (it.as || 0) + b.as);
@@ -358,6 +358,7 @@ window.IR = window.IR || {};
       const before = dst.hp;
       dst.hp = Math.min(dst.maxHp, dst.hp + amount);
       const got = dst.hp - before;
+      if (src && src.kind === 'hero') src.healDone += got;
       if (got >= 1 && (dst.isPlayer || (src && src.isPlayer) || dst.team === PLAYER_TEAM)) {
         this.scene.floatText(dst.x, dst.y - 92, `+${Math.round(got)}`, '#3f8a2e', 22);
       }
@@ -388,6 +389,10 @@ window.IR = window.IR || {};
         a -= absorbed;
       }
       dst.hp -= a;
+      if (dst.kind === 'hero') {
+        dst.dmgTaken += a;
+        if (src && src.kind === 'hero') src.dmgHero += a; // 기록: 영웅에게 준 피해
+      }
       dst.flashUntil = this.time + 0.09;
       dst.lastHitAt = this.time;
       if (dst.kind === 'hero') this.cancelRecall(dst);
@@ -427,6 +432,7 @@ window.IR = window.IR || {};
 
     giveGold(h, n, x, y) {
       h.gold += n;
+      h.goldEarned += n;
       if (h.isPlayer && n >= 10) this.scene.floatText(x == null ? h.x : x, (y == null ? h.y : y) - 60, `+${Math.round(n)}금`, '#a07a12', 20);
     }
 

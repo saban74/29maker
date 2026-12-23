@@ -68,7 +68,7 @@ window.IR = window.IR || {};
 
     sea: {
       name: '물결검 세아', role: '검사', home: 'dawn', tex: 'hero-sea', ranged: false, lane: 'north',
-      hp: 680, hpL: 90, mp: 300, mpL: 40, ad: 60, adL: 4.5, as: 0.9, range: 70, speed: 330, armor: 18,
+      hp: 700, hpL: 94, mp: 300, mpL: 40, ad: 60, adL: 4.5, as: 0.9, range: 70, speed: 330, armor: 22,
       hpRegen: 4, mpRegen: 5,
       intro: '물결을 날리고 미끄러지듯 파고드는 근접 싸움꾼.',
       skills: {
@@ -112,21 +112,21 @@ window.IR = window.IR || {};
       intro: '멀리서 별자리를 그려 큰 범위 피해를 줍니다. 몸은 약해요.',
       skills: {
         Q: {
-          name: '별똥 잉크', cd: 4, mana: 35, ai: 'enemy', aiRange: 740, farm: true,
+          name: '별똥 잉크', cd: 5, mana: 45, ai: 'enemy', aiRange: 740, farm: true,
           desc: '가리킨 곳에 잉크 별똥을 떨어뜨려 범위 피해',
           cast(w, u, tx, ty) {
             const p = clampToRange(u, tx, ty, 750);
             w.area({ owner: u, x: p.x, y: p.y, r: 140, delay: 0.5, color: 0x6a5acd,
-              onHit: (t) => w.damage(u, t, 70 + 22 * u.level, S) });
+              onHit: (t) => w.damage(u, t, 60 + 18 * u.level, S) });
           },
         },
         W: {
           name: '별자리 묶기', cd: 10, mana: 50, ai: 'enemy', aiRange: 740,
-          desc: '별빛을 날려 처음 맞은 적을 1.5초 묶고 피해',
+          desc: '별빛을 날려 처음 맞은 적을 1.2초 묶고 피해',
           cast(w, u, tx, ty) {
             const { dx, dy } = dirTo(u, tx, ty);
             w.skillshot({ owner: u, x: u.x, y: u.y - 20, dx, dy, speed: 1150, range: 760, width: 55, pierce: false, tex: 'fx-star',
-              onHit: (t) => { w.damage(u, t, 45 + 15 * u.level, S); w.applyStatus(t, { root: 1.5 }); } });
+              onHit: (t) => { w.damage(u, t, 40 + 13 * u.level, S); w.applyStatus(t, { root: 1.2 }); } });
           },
         },
         E: {
@@ -135,12 +135,12 @@ window.IR = window.IR || {};
           cast(w, u, tx, ty) { w.dash(u, tx, ty, { maxDist: 300, speed: 3200 }); },
         },
         R: {
-          name: '별폭발', cd: 60, mana: 120, minLevel: 6, ai: 'enemy', aiRange: 700,
+          name: '별폭발', cd: 70, mana: 120, minLevel: 6, ai: 'enemy', aiRange: 700,
           desc: '넓은 곳에 별을 모아 1초 뒤 아주 큰 피해',
           cast(w, u, tx, ty) {
             const p = clampToRange(u, tx, ty, 720);
             w.area({ owner: u, x: p.x, y: p.y, r: 270, delay: 1.0, color: 0x6a5acd,
-              onHit: (t) => w.damage(u, t, 230 + 45 * u.level, S) });
+              onHit: (t) => w.damage(u, t, 185 + 36 * u.level, S) });
           },
         },
       },
@@ -149,7 +149,7 @@ window.IR = window.IR || {};
     // ── 황혼 부족 출신 ───────────────────────────────
     kiri: {
       name: '덩굴활 키리', role: '사수', home: 'dusk', tex: 'hero-kiri', ranged: true, projTex: 'fx-arrow', projSpeed: 1100, lane: 'south',
-      hp: 560, hpL: 82, mp: 300, mpL: 40, ad: 56, adL: 4.2, as: 0.85, range: 420, speed: 320, armor: 14,
+      hp: 580, hpL: 86, mp: 300, mpL: 40, ad: 57, adL: 4.5, as: 0.88, range: 440, speed: 320, armor: 14,
       hpRegen: 3, mpRegen: 5,
       intro: '꾸준한 원거리 공격. 아이템이 쌓일수록 강해집니다.',
       skills: {
@@ -163,9 +163,9 @@ window.IR = window.IR || {};
           },
         },
         W: {
-          name: '바람 손놀림', cd: 14, mana: 40, ai: 'self',
-          desc: '4초 동안 공격 속도 40% 빨라짐',
-          cast(w, u) { w.addBuff(u, 'windhand', 4, { as: 0.4 }); },
+          name: '바람 손놀림', cd: 12, mana: 40, ai: 'self',
+          desc: '4초 동안 공격 속도 50% 빨라짐',
+          cast(w, u) { w.addBuff(u, 'windhand', 4, { as: 0.5 }); },
         },
         E: {
           name: '뒤구르기', cd: 12, mana: 30, isDash: true, ai: 'escape',
@@ -186,7 +186,7 @@ window.IR = window.IR || {};
 
     muga: {
       name: '모닥불 무가', role: '길잡이', home: 'dusk', tex: 'hero-muga', ranged: true, projTex: 'fx-ember', projSpeed: 950, lane: 'south',
-      hp: 580, hpL: 85, mp: 360, mpL: 45, ad: 46, adL: 3, as: 0.75, range: 420, speed: 325, armor: 16,
+      hp: 610, hpL: 90, mp: 360, mpL: 45, ad: 48, adL: 3.3, as: 0.78, range: 420, speed: 325, armor: 18,
       hpRegen: 4, mpRegen: 7,
       intro: '불씨를 나눠 아군을 회복시키고 빠르게 만들어 줍니다.',
       skills: {
@@ -196,14 +196,14 @@ window.IR = window.IR || {};
           cast(w, u, tx, ty) {
             const { dx, dy } = dirTo(u, tx, ty);
             w.skillshot({ owner: u, x: u.x, y: u.y - 20, dx, dy, speed: 1000, range: 660, width: 70, pierce: true, tex: 'fx-ember',
-              onHit: (t) => w.damage(u, t, 55 + 18 * u.level, S) });
+              onHit: (t) => w.damage(u, t, 65 + 21 * u.level, S) });
           },
         },
         W: {
-          name: '불씨 나눔', cd: 10, mana: 60, ai: 'heal', aiRange: 450,
+          name: '불씨 나눔', cd: 9, mana: 55, ai: 'heal', aiRange: 450,
           desc: '나와 주변 아군 영웅의 체력을 회복',
           cast(w, u) {
-            for (const a of w.alliesNear(u, 450)) w.heal(u, a, 60 + 22 * u.level);
+            for (const a of w.alliesNear(u, 450)) w.heal(u, a, 70 + 25 * u.level);
             w.ring(u.x, u.y, 450, 0xe8a040);
           },
         },
@@ -230,7 +230,7 @@ window.IR = window.IR || {};
 
     jar: {
       name: '뿔가면 자르', role: '검사', home: 'dusk', tex: 'hero-jar', ranged: false, lane: 'north',
-      hp: 700, hpL: 95, mp: 260, mpL: 30, ad: 58, adL: 4.5, as: 0.85, range: 70, speed: 335, armor: 20,
+      hp: 730, hpL: 100, mp: 260, mpL: 30, ad: 59, adL: 4.6, as: 0.85, range: 70, speed: 335, armor: 20,
       hpRegen: 4, mpRegen: 4,
       intro: '공격 가면과 방어 가면을 바꿔 쓰는 싸움꾼.',
       skills: {
@@ -239,7 +239,7 @@ window.IR = window.IR || {};
           desc: '가리킨 쪽으로 돌진, 지나간 적에게 피해 + 1초 느리게',
           cast(w, u, tx, ty) {
             w.dash(u, tx, ty, { maxDist: 300, speed: 1400,
-              onPass: (t) => { w.damage(u, t, 50 + 16 * u.level + 0.5 * u.ad, S); w.applyStatus(t, { slow: 0.35, slowDur: 1 }); } });
+              onPass: (t) => { w.damage(u, t, 60 + 18 * u.level + 0.6 * u.ad, S); w.applyStatus(t, { slow: 0.4, slowDur: 1.2 }); } });
           },
         },
         W: {
@@ -252,13 +252,13 @@ window.IR = window.IR || {};
           desc: '주변을 크게 휘둘러 모든 적에게 피해',
           cast(w, u) {
             w.area({ owner: u, x: u.x, y: u.y, r: 190, delay: 0.1, color: 0x7a3418,
-              onHit: (t) => w.damage(u, t, 45 + 15 * u.level + 0.6 * u.ad, S) });
+              onHit: (t) => w.damage(u, t, 55 + 18 * u.level + 0.7 * u.ad, S) });
           },
         },
         R: {
           name: '광폭', cd: 70, mana: 80, minLevel: 6, ai: 'self',
           desc: '6초 동안 공격 속도·이동 속도가 크게 오르고 때릴 때 체력 회복',
-          cast(w, u) { w.addBuff(u, 'frenzy', 6, { as: 0.5, ms: 40, lifesteal: 0.25 }); },
+          cast(w, u) { w.addBuff(u, 'frenzy', 6, { as: 0.5, ms: 45, lifesteal: 0.3 }); },
         },
       },
     },
