@@ -66,8 +66,10 @@ window.IR = window.IR || {};
         const key = e.join(',');
         if (this.last.get(v.id) !== key) { this.last.set(v.id, key); u.push(e); }
         const s = v.st;
-        if (now < s.rootUntil || now < s.stunUntil || now < s.slowUntil || (s.shield > 0 && now < s.shieldUntil) || now < s.hasteUntil) {
-          st.push([v.id, r1(s.rootUntil), r1(s.stunUntil), r1(s.slowUntil), s.slow, Math.round(s.shield), r1(s.shieldUntil), r1(s.hasteUntil), s.haste]);
+        if (now < s.rootUntil || now < s.stunUntil || now < s.slowUntil || (s.shield > 0 && now < s.shieldUntil) || now < s.hasteUntil
+          || now < s.silenceUntil || now < s.stealthUntil || now < s.tauntUntil) {
+          st.push([v.id, r1(s.rootUntil), r1(s.stunUntil), r1(s.slowUntil), s.slow, Math.round(s.shield), r1(s.shieldUntil), r1(s.hasteUntil), s.haste,
+            r1(s.silenceUntil), r1(s.stealthUntil), r1(s.tauntUntil)]);
         }
       }
       for (const id of this.last.keys()) if (!here.has(id)) { rm.push(id); this.last.delete(id); }
@@ -86,8 +88,9 @@ window.IR = window.IR || {};
         if (v.human) o.path = v.path.map((q) => [Math.round(q.x), Math.round(q.y)]);
         h.push(o);
       }
-      const p = w.projectiles.filter((q) => !q.done).map((q) => [q.id, Math.round(q.x), Math.round(q.y), r1(q.sprite.rotation), q.tex]);
-      const a = w.areas.filter((q) => !q.done).map((q) => [q.id, Math.round(q.x), Math.round(q.y), q.r, q.color, r1(Math.min(1, (now - q.start) / Math.max(0.01, q.at - q.start)))]);
+      const p = w.projectiles.filter((q) => !q.done).map((q) => [q.id, Math.round(q.x), Math.round(q.y), r1(q.sprite.rotation), q.tex, q.scale || 1]);
+      const a = w.areas.filter((q) => !q.done).map((q) => [q.id, Math.round(q.x), Math.round(q.y), q.r, q.color,
+        q.zone ? (q.trap ? -2 : -1) : r1(Math.min(1, (now - q.start) / Math.max(0.01, q.at - q.start)))]);
       const snap = {
         t: 'snap', time: r1(now), kills: w.kills, towersDown: w.towersDown, mr: w.monsterRespawn, wave: w.waveNo,
         u, rm, nu, st, h, p, a, fx: this.fx, ev: this.ev,
@@ -164,10 +167,11 @@ window.IR = window.IR || {};
       }
       w.units = w.units.filter((v) => v.alive || (v.kind !== 'minion' && v.kind !== 'monster'));
       // 상태
-      for (const v of w.units) { const q = v.st; q.rootUntil = q.stunUntil = q.slowUntil = q.shieldUntil = q.hasteUntil = 0; q.shield = 0; }
-      for (const [id, root, stun, slowU, slow, shield, shieldU, hasteU, haste] of s.st) {
+      for (const v of w.units) { const q = v.st; q.rootUntil = q.stunUntil = q.slowUntil = q.shieldUntil = q.hasteUntil = q.silenceUntil = q.stealthUntil = q.tauntUntil = 0; q.shield = 0; }
+      for (const [id, root, stun, slowU, slow, shield, shieldU, hasteU, haste, silU, stealthU, tauntU] of s.st) {
         const v = this.byId.get(id);
-        if (v) Object.assign(v.st, { rootUntil: root, stunUntil: stun, slowUntil: slowU, slow, shield, shieldUntil: shieldU, hasteUntil: hasteU, haste });
+        if (v) Object.assign(v.st, { rootUntil: root, stunUntil: stun, slowUntil: slowU, slow, shield, shieldUntil: shieldU, hasteUntil: hasteU, haste,
+          silenceUntil: silU, stealthUntil: stealthU, tauntUntil: tauntU });
       }
       // 영웅
       for (const o of s.h) {
@@ -204,11 +208,11 @@ window.IR = window.IR || {};
 
     applyProjectiles(list) {
       const keep = new Set();
-      for (const [id, x, y, rot, tex] of list) {
+      for (const [id, x, y, rot, tex, scale] of list) {
         keep.add(id);
         let sp = this.projs.get(id);
         if (!sp) {
-          sp = this.scene.mainOnly(this.scene.add.image(x, y, tex).setDepth(30));
+          sp = this.scene.mainOnly(this.scene.add.image(x, y, tex).setDepth(30).setScale(scale || 1));
           sp.tx = x; sp.ty = y;
           this.projs.set(id, sp);
         }
@@ -227,6 +231,13 @@ window.IR = window.IR || {};
         g.clear();
         g.lineStyle(3, color, 0.85);
         g.strokeCircle(x, y, r);
+        if (k < 0) { // 오래 남는 장판 (-1) / 덫 (-2)
+          g.fillStyle(color, k === -2 ? 0.1 : 0.16);
+          g.fillCircle(x, y, r);
+          g.lineStyle(2, color, 0.4);
+          g.strokeCircle(x, y, r * (k === -2 ? 0.5 : 0.7));
+          continue;
+        }
         g.fillStyle(color, 0.12 + 0.18 * k);
         g.fillCircle(x, y, r * k);
       }

@@ -68,7 +68,9 @@ window.IR = window.IR || {};
       const u = Object.assign({
         id: this.nextId++, alive: true, x: 0, y: 0, r: 20, hp: 1, maxHp: 1, ad: 0, as: 1, range: 50, speed: 0, armor: 0,
         atkReady: 0, target: null, path: [], facing: 1, moving: false,
-        st: { rootUntil: 0, stunUntil: 0, slowUntil: 0, slow: 0, shield: 0, shieldUntil: 0, hasteUntil: 0, haste: 0 },
+        st: { rootUntil: 0, stunUntil: 0, slowUntil: 0, slow: 0, shield: 0, shieldUntil: 0, hasteUntil: 0, haste: 0,
+          silenceUntil: 0, stealthUntil: 0, tauntUntil: 0, tauntBy: null },
+        knock: null,
         force: null, forceUntil: 0, flashUntil: 0,
       }, o);
       const t = IR.TEX[u.tex] || { ox: 0.5, oy: 0.5 };
@@ -247,19 +249,42 @@ window.IR = window.IR || {};
       return true;
     }
 
-    isTargetable(t) { return t.alive && (!this.isStructure(t) || this.isVulnerable(t)); }
+    isTargetable(t) { return t.alive && !this.isHidden(t) && (!this.isStructure(t) || this.isVulnerable(t)); }
+
+    // 투명해진 영웅 (상대 팀에게 안 보이고, 노릴 수 없음)
+    isHidden(u) { return u.kind === 'hero' && this.time < u.st.stealthUntil; }
+    isTaunted(u) { return this.time < u.st.tauntUntil && u.st.tauntBy && u.st.tauntBy.alive; }
+
+    // 가리킨 곳에서 가장 가까운 적 (r 안, 투명한 적 빼고). heroOnly: 영웅만
+    nearestEnemy(u, x, y, r, heroOnly) {
+      let best = null, bd = r;
+      for (const e of this.units) {
+        if (!e.alive || !this.hostile(u, e) || this.isStructure(e) || this.isHidden(e)) continue;
+        if (heroOnly && e.kind !== 'hero') continue;
+        const d = Math.hypot(e.x - x, e.y - y);
+        if (d <= bd) { bd = d; best = e; }
+      }
+      return best;
+    }
+
+    // 가장 많이 다친 가까운 아군 영웅 (나 포함)
+    mostHurtAlly(u, r) {
+      let best = u, bp = u.hp / u.maxHp;
+      for (const a of this.alliesNear(u, r)) { const p = a.hp / a.maxHp; if (p < bp) { bp = p; best = a; } }
+      return best;
+    }
 
     heroesOf(team) { return this.heroes.filter((h) => h.team === team); }
 
     alliesNear(u, r) { return this.heroes.filter((h) => h.alive && h.team === u.team && dist(h, u) <= r); }
 
-    enemyHeroesNear(u, r) { return this.heroes.filter((h) => h.alive && h.team !== u.team && dist(h, u) <= r); }
+    enemyHeroesNear(u, r) { return this.heroes.filter((h) => h.alive && h.team !== u.team && !this.isHidden(h) && dist(h, u) <= r); }
 
     // 클릭한 곳에 있는 적 (영웅을 먼저)
     enemyAt(team, x, y) {
       let best = null, bestScore = Infinity;
       for (const v of this.units) {
-        if (!v.alive || v.team === team) continue;
+        if (!v.alive || v.team === team || this.isHidden(v)) continue;
         const pad = v.kind === 'hero' ? 28 : v.kind === 'minion' ? 16 : v.kind === 'monster' ? 22 : 10;
         const lift = v.kind === 'hero' ? 24 : v.kind === 'minion' ? 12 : v.kind === 'monster' ? v.r * 0.6 : 10;
         const d = Math.min(Math.hypot(x - v.x, y - v.y), Math.hypot(x - v.x, y - (v.y - lift)));
@@ -274,7 +299,7 @@ window.IR = window.IR || {};
 
     // ── 명령 (플레이어와 컴퓨터가 똑같이 씀) ───────────────
     commandMove(h, x, y) {
-      if (!h.alive) return [];
+      if (!h.alive || this.isTaunted(h)) return [];
       h.target = null;
       this.cancelRecall(h);
       h.path = this.nav.findPath(h.x, h.y, x, y);
@@ -282,13 +307,13 @@ window.IR = window.IR || {};
     }
 
     commandAttack(h, t) {
-      if (!h.alive || !t || !t.alive || !this.hostile(h, t)) return;
+      if (!h.alive || !t || !t.alive || !this.hostile(h, t) || this.isHidden(t) || this.isTaunted(h)) return;
       h.target = t;
       this.cancelRecall(h);
       h.repathAt = 0;
     }
 
-    commandStop(h) { h.path = []; h.target = null; }
+    commandStop(h) { if (this.isTaunted(h)) return; h.path = []; h.target = null; }
 
     startRecall(h) {
       if (!h.alive || h.channel || h.dashState) return false;
@@ -312,6 +337,9 @@ window.IR = window.IR || {};
       if (this.time < h.cd[key]) return 'cooldown';
       if (h.mp < s.mana) return 'mana';
       if (this.time < h.st.stunUntil) return 'stunned';
+      if (h.knock) return 'busy';
+      if (this.time < h.st.silenceUntil) return 'silenced';
+      if (this.isTaunted(h)) return 'taunted';
       if (s.isDash && this.time < h.st.rootUntil) return 'rooted';
       if (h.dashState) return 'busy';
       return 'ok';
@@ -333,7 +361,8 @@ window.IR = window.IR || {};
     // ── 기술 도구 ──────────────────────────────────────
     skillshot(o) {
       const p = Object.assign({ id: this.projId++, kind: 'line', traveled: 0, hit: new Set() }, o);
-      p.sprite = this.scene.add.image(p.x, p.y, o.tex).setDepth(30).setRotation(Math.atan2(o.dy, o.dx));
+      p.scale = o.scale || 1;
+      p.sprite = this.scene.add.image(p.x, p.y, o.tex).setDepth(30).setRotation(Math.atan2(o.dy, o.dx)).setScale(p.scale);
       this.scene.mainOnly(p.sprite);
       this.projectiles.push(p);
     }
@@ -362,6 +391,48 @@ window.IR = window.IR || {};
 
     ring(x, y, r, color) { this.scene.fx('burst', x, y, r, color, true); }
 
+    // 오래 남는 장판: dur 초 동안 every 초마다 안의 적에게 onTick(적), 아군 영웅에게 onAlly(아군)
+    //   pick: 'nearest' → 가장 가까운 적 한 명만 (매·포탑처럼)
+    //   trap: true → 적이 처음 밟는 순간 onTrigger(밟은 적들) 하고 사라짐 (armAt 이후)
+    zone(o) {
+      const a = Object.assign({ id: this.projId++, zone: true, start: this.time, at: this.time, until: this.time + o.dur,
+        nextTick: this.time + (o.firstTick !== undefined ? o.firstTick : 0), armAt: this.time + (o.arm || 0) }, o);
+      a.gfx = this.scene.add.graphics().setDepth(2);
+      this.scene.mainOnly(a.gfx);
+      this.areas.push(a);
+      return a;
+    }
+
+    // 밀치기·끌어당기기: t 를 (x, y) 에서 멀리(dist>0) 또는 가까이(dist<0) 옮김. 망루·큰 괴수는 안 밀림
+    push(t, x, y, d, speed) {
+      if (!t.alive || this.isStructure(t) || t.big) return;
+      const dx = t.x - x, dy = t.y - y, len = Math.hypot(dx, dy) || 1;
+      let go = d;
+      if (d < 0) go = -Math.max(0, len - Math.abs(d)); // 끌어당기기: (x, y) 에서 |d| 떨어진 곳까지
+      this.cancelRecall(t);
+      t.dashState = null;
+      t.knock = { tx: t.x + (dx / len) * go, ty: t.y + (dy / len) * go, speed: speed || 1400 };
+    }
+
+    // 방향으로 밀기 (돌진하면서 앞으로 밀어낼 때)
+    pushDir(t, dx, dy, d, speed) {
+      if (!t.alive || this.isStructure(t) || t.big) return;
+      const len = Math.hypot(dx, dy) || 1;
+      this.cancelRecall(t);
+      t.dashState = null;
+      t.knock = { tx: t.x + (dx / len) * d, ty: t.y + (dy / len) * d, speed: speed || 1400 };
+    }
+
+    updateKnock(u, dt) {
+      const k = u.knock;
+      const dx = k.tx - u.x, dy = k.ty - u.y, d = Math.hypot(dx, dy), step = k.speed * dt;
+      let nx, ny, done = false;
+      if (d <= step) { nx = k.tx; ny = k.ty; done = true; } else { nx = u.x + (dx / d) * step; ny = u.y + (dy / d) * step; }
+      if (u.kind !== 'minion' && this.nav.isBlocked(nx, ny)) done = true;
+      else { u.x = nx; u.y = ny; }
+      if (done) { u.knock = null; this.collideSolids(u); u.repathAt = 0; if (u.kind === 'hero') u.path = []; }
+    }
+
     applyStatus(t, o) {
       const s = t.st, now = this.time;
       const tough = t.big ? 0.4 : 1; // 큰 괴수는 군중 제어가 짧게 걸림
@@ -370,6 +441,14 @@ window.IR = window.IR || {};
       if (o.slow) { s.slow = o.slow; s.slowUntil = now + o.slowDur; }
       if (o.shield) { s.shield = o.shield; s.shieldUntil = now + o.shieldDur; }
       if (o.haste) { s.haste = o.haste; s.hasteUntil = now + o.hasteDur; }
+      if (o.silence) s.silenceUntil = Math.max(s.silenceUntil, now + o.silence * tough);
+      if (o.stealth) { s.stealthUntil = now + o.stealth; this.emit('stealth', { hero: t }); }
+      if (o.taunt && o.by) {
+        s.tauntUntil = now + o.taunt * tough; s.tauntBy = o.by; this.cancelRecall(t);
+        if (t.kind === 'hero') { t.target = o.by; t.repathAt = 0; }
+        else if (t.kind === 'minion') { t.force = o.by; t.forceUntil = s.tauntUntil; }
+        else if (t.kind === 'monster') t.target = o.by;
+      }
     }
 
     // 떠오르는 글자: 관련된 사람 영웅(units 중 human)에게만 보입니다. redFor 영웅에게는 빨간색.
@@ -420,6 +499,7 @@ window.IR = window.IR || {};
       dst.lastHitAt = this.time;
       if (dst.kind === 'hero') this.cancelRecall(dst);
       if (src && src.kind === 'hero') {
+        if (src.st.stealthUntil > this.time) src.st.stealthUntil = 0; // 공격하면 투명이 풀림
         if (dst.kind === 'hero') dst.attackers[src.id] = this.time;
         if (dst.kind === 'monster' && (!dst.target || !dst.target.alive)) dst.target = src;
         if (!skill && src.lifesteal > 0) this.heal(src, src, a * src.lifesteal);
@@ -548,6 +628,7 @@ window.IR = window.IR || {};
       h.x = sp.x; h.y = sp.y;
       h.path = []; h.target = null;
       h.st.rootUntil = 0; h.st.stunUntil = 0; h.st.slowUntil = 0; h.st.shield = 0;
+      h.st.silenceUntil = 0; h.st.stealthUntil = 0; h.st.tauntUntil = 0; h.knock = null;
       h.sprite.setAlpha(1);
       h.shadow.setVisible(true);
       this.emit('respawn', { hero: h });
@@ -562,6 +643,7 @@ window.IR = window.IR || {};
       for (const u of this.units) {
         if (u.kind === 'hero') this.updateHero(u, dt);
         else if (!u.alive) continue;
+        else if (u.knock) this.updateKnock(u, dt);
         else if (u.kind === 'minion') this.updateMinion(u, dt);
         else if (u.kind === 'tower') this.updateTower(u);
         else if (u.kind === 'monster') this.updateMonster(u, dt);
@@ -629,8 +711,10 @@ window.IR = window.IR || {};
       if (this.time > h.st.shieldUntil) h.st.shield = 0;
       h.moving = false;
 
+      if (h.knock) { this.updateKnock(h, dt); return; }
       if (h.dashState) { this.updateDash(h, dt); return; }
       if (!this.canAct(h)) return;
+      if (this.isTaunted(h)) { h.channel = null; h.target = h.st.tauntBy; }
       if (h.channel) {
         if (this.time >= h.channel.until) {
           const sp = this.map.spawn[h.team].heroes[h.slot];
@@ -642,7 +726,7 @@ window.IR = window.IR || {};
       }
 
       let t = h.target;
-      if (t && (!t.alive || !this.hostile(h, t))) { h.target = null; t = null; }
+      if (t && (!t.alive || !this.hostile(h, t) || this.isHidden(t))) { h.target = null; t = null; }
       if (t) {
         if (edge(h, t) <= h.range) {
           h.path = [];
@@ -744,7 +828,7 @@ window.IR = window.IR || {};
         m.target = this.minionPickTarget(m);
         m.retargetAt = this.time + 0.3;
       }
-      if (m.force && this.time < m.forceUntil && m.force.alive && dist(m, m.force) < 700) m.target = m.force;
+      if (m.force && this.time < m.forceUntil && m.force.alive && !this.isHidden(m.force) && dist(m, m.force) < 700) m.target = m.force;
       const t = m.target;
       if (t) {
         if (edge(m, t) <= m.range) this.tryAttack(m, t);
@@ -801,7 +885,7 @@ window.IR = window.IR || {};
     // ── 망루 ───────────────────────────────────────────
     updateTower(s) {
       if (this.time < s.atkReady) return;
-      const inRange = (v) => v && v.alive && v.team !== s.team && v.team !== 'neutral' && (v.kind === 'hero' || v.kind === 'minion') && dist(s, v) <= s.range;
+      const inRange = (v) => v && v.alive && v.team !== s.team && v.team !== 'neutral' && (v.kind === 'hero' || v.kind === 'minion') && !this.isHidden(v) && dist(s, v) <= s.range;
       let t = null;
       if (s.force && this.time < s.forceUntil && inRange(s.force)) t = s.force;
       else if (inRange(s.target)) t = s.target;
@@ -836,7 +920,7 @@ window.IR = window.IR || {};
       }
       if (!this.canAct(m)) return;
       let t = m.target;
-      if (t && (!t.alive || dist(t, home) > d.leash + 220)) { m.target = t = null; }
+      if (t && (!t.alive || this.isHidden(t) || dist(t, home) > d.leash + 220)) { m.target = t = null; }
       if (!t) {
         if (dist(m, home) > 10) m.returning = true;
         else if (this.time - (m.lastHitAt || 0) > 3) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.1 * dt);
@@ -903,6 +987,7 @@ window.IR = window.IR || {};
 
     updateAreas() {
       for (const a of this.areas) {
+        if (a.zone) { this.updateZone(a); continue; }
         const g = a.gfx;
         const k = Math.min(1, (this.time - a.start) / Math.max(0.01, a.at - a.start));
         g.clear();
@@ -924,6 +1009,36 @@ window.IR = window.IR || {};
       this.areas = this.areas.filter((a) => !a.done);
     }
 
+    updateZone(a) {
+      const g = a.gfx, now = this.time;
+      if (a.follow) { if (!a.follow.alive) a.until = now; else { a.x = a.follow.x; a.y = a.follow.y; } }
+      const left = Math.max(0, (a.until - now) / Math.max(0.01, a.dur));
+      g.clear();
+      g.lineStyle(3, a.color, now < a.armAt ? 0.35 : 0.8);
+      g.strokeCircle(a.x, a.y, a.r);
+      g.fillStyle(a.color, a.trap ? 0.1 : 0.1 + 0.12 * left);
+      g.fillCircle(a.x, a.y, a.r);
+      const pulse = 0.55 + 0.45 * Math.sin(now * 6);
+      g.lineStyle(2, a.color, 0.5 * pulse);
+      g.strokeCircle(a.x, a.y, a.r * (a.trap ? 0.5 : 0.7));
+      if (now >= a.nextTick && now >= a.armAt) {
+        a.nextTick = now + (a.every || 0.5);
+        const inside = this.units.filter((e) => e.alive && this.hostile(a.owner, e) && !this.isStructure(e) && dist(a, e) <= a.r + e.r * 0.5);
+        if (a.trap) {
+          const heroesIn = inside.filter((e) => e.kind === 'hero' || e.kind === 'monster');
+          if (heroesIn.length || inside.length >= 2) { a.onTrigger(inside); a.until = now; }
+        } else if (a.pick === 'nearest') {
+          const vis = inside.filter((e) => !this.isHidden(e));
+          vis.sort((p, q) => (q.kind === 'hero') - (p.kind === 'hero') || dist(a, p) - dist(a, q));
+          if (vis[0]) { a.onTick(vis[0]); this.scene.fx('burst', vis[0].x, vis[0].y - 20, 40, a.color, true); }
+        } else {
+          if (a.onTick) inside.forEach((e) => a.onTick(e));
+          if (a.onAlly) for (const h of this.heroes) if (h.alive && h.team === a.owner.team && dist(a, h) <= a.r + h.r) a.onAlly(h);
+        }
+      }
+      if (now >= a.until) { g.destroy(); a.done = true; }
+    }
+
     // ── 그림 맞추기 (계산된 위치로 그림을 옮김) ──────────────
     render() {
       const now = this.time;
@@ -941,6 +1056,11 @@ window.IR = window.IR || {};
       for (const u of this.units) {
         const sp = u.sprite;
         if (!sp || !sp.active) continue;
+        if (u.kind === 'hero' && u.alive) { // 투명: 우리 팀에게는 흐리게, 상대 팀에게는 안 보임
+          const hid = this.isHidden(u);
+          const want = hid ? (u.team === this.scene.myTeam ? 0.4 : 0) : 1;
+          if (u._alpha !== want) { u._alpha = want; sp.setAlpha(want); if (u.shadow) u.shadow.setVisible(want > 0); }
+        } else if (u.kind === 'hero') u._alpha = undefined;
         const flash = u.alive && now < u.flashUntil;
         if (flash !== !!u._flash) {
           u._flash = flash;

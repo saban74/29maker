@@ -528,6 +528,204 @@ window.IR = window.IR || {};
     return c;
   }
 
+  // ── 5단계 새 영웅 ────────────────────────────────
+  function star(ctx, x, y, r1, r2, n) {
+    ctx.beginPath();
+    for (let i = 0; i < n * 2; i++) { const a = -Math.PI / 2 + (i * Math.PI) / n, r = i % 2 ? r2 : r1; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+    ctx.closePath();
+  }
+
+  function heroLumi() { // 등불지기 루미: 긴 장대 끝 등불, 노란 두건
+    const [c, ctx] = canvas(74, 92);
+    const x = 34, y = 54;
+    body(ctx, x, y, '#d9b24a', '#7a5a18');
+    // 장대와 등불
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(x + 18, y + 24); ctx.lineTo(x + 22, y - 30); ctx.quadraticCurveTo(x + 30, y - 36, x + 30, y - 28); ctx.stroke();
+    const g = ctx.createRadialGradient(x + 30, y - 20, 1, x + 30, y - 20, 14);
+    g.addColorStop(0, '#fffbe0'); g.addColorStop(0.5, 'rgba(243,211,106,.8)'); g.addColorStop(1, 'rgba(243,211,106,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x + 30, y - 20, 14, 0, 6.28); ctx.fill();
+    ctx.fillStyle = '#f3d36a'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.rect(x + 26, y - 26, 8, 11); ctx.fill(); ctx.stroke();
+    head(ctx, x, y, '#f0d2b0');
+    // 두건
+    ctx.fillStyle = '#efe2bd'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(x - 14, y - 16); ctx.quadraticCurveTo(x - 16, y - 40, x, y - 38); ctx.quadraticCurveTo(x + 15, y - 38, x + 13, y - 24); ctx.quadraticCurveTo(x + 2, y - 30, x - 6, y - 22); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f3d36a'; star(ctx, x - 4, y - 32, 4, 1.8, 4); ctx.fill();
+    eye(ctx, x, y);
+    return c;
+  }
+
+  function heroMiro() { // 그림자붓 미로: 검은 복면, 등에 큰 붓
+    const [c, ctx] = canvas(76, 92);
+    const x = 36, y = 54;
+    // 등의 큰 붓
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(x - 20, y + 16); ctx.lineTo(x + 14, y - 44); ctx.stroke();
+    ctx.fillStyle = INK;
+    ctx.beginPath(); ctx.moveTo(x + 12, y - 40); ctx.quadraticCurveTo(x + 24, y - 52, x + 22, y - 60); ctx.quadraticCurveTo(x + 12, y - 52, x + 9, y - 44); ctx.closePath(); ctx.fill();
+    body(ctx, x, y, '#3b3a4a', '#15141c');
+    // 허리띠
+    ctx.fillStyle = '#b0402c'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.rect(x - 15, y + 4, 30, 5); ctx.fill(); ctx.stroke();
+    head(ctx, x, y, '#e0bc96');
+    // 복면
+    ctx.fillStyle = '#2a2932'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y - 22, 12, Math.PI * 0.95, Math.PI * 2.05); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - 12, y - 19); ctx.quadraticCurveTo(x, y - 6, x + 12, y - 19); ctx.lineTo(x + 12, y - 17); ctx.quadraticCurveTo(x, y - 9, x - 12, y - 17); ctx.fill();
+    ctx.fillStyle = '#2a2932'; ctx.beginPath(); ctx.moveTo(x - 10, y - 18); ctx.lineTo(x + 11, y - 18); ctx.lineTo(x + 10, y - 11); ctx.quadraticCurveTo(x, y - 8, x - 9, y - 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // 복면 꼬리
+    ctx.beginPath(); ctx.moveTo(x - 11, y - 25); ctx.quadraticCurveTo(x - 24, y - 28, x - 28, y - 20); ctx.quadraticCurveTo(x - 22, y - 24, x - 11, y - 21); ctx.fill();
+    ctx.fillStyle = '#fff6dc'; ctx.beginPath(); ctx.ellipse(x + 5, y - 22, 3, 1.8, 0, 0, 6.28); ctx.fill();
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x + 5.5, y - 22, 1.3, 0, 6.28); ctx.fill();
+    return c;
+  }
+
+  function heroGordon() { // 쇠사슬 고든: 투구, 몸에 감은 쇠사슬, 쇠공
+    const [c, ctx] = canvas(90, 92);
+    const x = 36, y = 52;
+    body(ctx, x, y, '#5a6470', '#262c33');
+    // 감은 쇠사슬
+    ctx.strokeStyle = '#9aa0a6'; ctx.lineWidth = 2;
+    for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.ellipse(x - 12 + i * 5, y - 6 + i * 4, 3.4, 2.2, 0.6, 0, 6.28); ctx.stroke(); }
+    ctx.strokeStyle = INK;
+    // 손에서 늘어진 사슬과 쇠공
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.ellipse(x + 22 + i * 3, y + 4 + i * 6, 2.2, 3.2, 0.2, 0, 6.28); ctx.stroke(); }
+    ctx.fillStyle = '#6b6b6b'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(x + 34, y + 30, 8, 0, 6.28); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#efe2bd'; [[0, -11], [10, 0], [0, 11], [-10, 0]].forEach(([dx, dy]) => { ctx.beginPath(); ctx.moveTo(x + 34 + dx * 0.7, y + 30 + dy * 0.7); ctx.lineTo(x + 34 + dx * 1.15, y + 30 + dy * 1.15); ctx.lineWidth = 3; ctx.stroke(); });
+    ctx.fillStyle = '#d9b48f'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x + 20, y + 2, 6.5, 0, 6.28); ctx.fill(); ctx.stroke();
+    head(ctx, x, y, '#d9b48f');
+    // 투구
+    ctx.fillStyle = '#8a9098'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(x, y - 24, 13, Math.PI, 0); ctx.lineTo(x + 13, y - 20); ctx.lineTo(x - 13, y - 20); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, y - 37); ctx.lineTo(x, y - 20); ctx.lineWidth = 1.6; ctx.stroke();
+    eye(ctx, x, y + 1);
+    // 수염
+    ctx.fillStyle = '#5a3a1a'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(x - 6, y - 15); ctx.quadraticCurveTo(x + 3, y - 6, x + 11, y - 15); ctx.closePath(); ctx.fill(); ctx.stroke();
+    return c;
+  }
+
+  function heroPopo() { // 독버섯 포포: 커다란 버섯 모자를 쓴 작은 마법사
+    const [c, ctx] = canvas(80, 90);
+    const x = 38, y = 56;
+    body(ctx, x, y, '#6b7a3a', '#2f3818');
+    // 버섯 지팡이
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(x + 18, y + 24); ctx.lineTo(x + 20, y - 14); ctx.stroke();
+    ctx.fillStyle = '#b0402c'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.ellipse(x + 20, y - 18, 9, 6, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#efe2bd'; ctx.beginPath(); ctx.arc(x + 17, y - 21, 1.6, 0, 6.28); ctx.arc(x + 23, y - 20, 1.4, 0, 6.28); ctx.fill();
+    head(ctx, x, y, '#e8c8a0');
+    eye(ctx, x, y);
+    // 큰 버섯 모자
+    ctx.fillStyle = '#b0402c'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(x - 26, y - 26); ctx.quadraticCurveTo(x - 24, y - 56, x, y - 56); ctx.quadraticCurveTo(x + 24, y - 56, x + 26, y - 26); ctx.quadraticCurveTo(x, y - 32, x - 26, y - 26); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#efe2bd'; ctx.lineWidth = 1.4;
+    [[x - 12, y - 44, 4.5], [x + 6, y - 48, 3.5], [x + 15, y - 36, 3.8], [x - 4, y - 36, 2.8]].forEach(([sx, sy, r]) => { ctx.beginPath(); ctx.arc(sx, sy, r, 0, 6.28); ctx.fill(); ctx.stroke(); });
+    // 포자 알갱이
+    ctx.fillStyle = '#c8d87a';
+    [[x - 28, y - 10], [x - 24, y + 4], [x + 30, y - 30]].forEach(([sx, sy]) => { ctx.beginPath(); ctx.arc(sx, sy, 2.4, 0, 6.28); ctx.fill(); });
+    return c;
+  }
+
+  function heroHarang() { // 바람매 하랑: 깃털 머리띠, 큰 활, 어깨 위 매
+    const [c, ctx] = canvas(82, 92);
+    const x = 36, y = 54;
+    // 활
+    ctx.lineWidth = 2.8;
+    ctx.beginPath(); ctx.moveTo(x + 22, y - 30); ctx.quadraticCurveTo(x + 40, y, x + 22, y + 24); ctx.stroke();
+    ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 22, y - 30); ctx.lineTo(x + 22, y + 24); ctx.stroke();
+    body(ctx, x, y, '#4a7a8a', '#1f3d47');
+    head(ctx, x, y, '#c8946a');
+    eye(ctx, x, y);
+    // 머리띠와 깃털
+    ctx.fillStyle = '#b0402c'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.rect(x - 12, y - 30, 24, 4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#efe2bd'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(x - 10, y - 30); ctx.quadraticCurveTo(x - 22, y - 46, x - 14, y - 56); ctx.quadraticCurveTo(x - 10, y - 44, x - 6, y - 30); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // 어깨 위 매
+    const hx = x - 18, hy = y - 14;
+    ctx.fillStyle = '#8a6a48'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.ellipse(hx, hy, 8, 6, -0.3, 0, 6.28); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(hx - 4, hy - 2); ctx.quadraticCurveTo(hx - 18, hy - 14, hx - 20, hy - 2); ctx.quadraticCurveTo(hx - 12, hy, hx - 4, hy + 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#efe2bd'; ctx.beginPath(); ctx.arc(hx + 6, hy - 6, 4.5, 0, 6.28); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f0a03a'; ctx.beginPath(); ctx.moveTo(hx + 10, hy - 7); ctx.lineTo(hx + 14, hy - 5); ctx.lineTo(hx + 10, hy - 4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(hx + 7, hy - 7, 1.1, 0, 6.28); ctx.fill();
+    return c;
+  }
+
+  function heroGor() { // 늪거인 고르: 크고 둥근 몸, 이끼와 늪풀
+    const [c, ctx] = canvas(92, 100);
+    const x = 44, y = 60;
+    // 큰 몸
+    ctx.fillStyle = '#5e7a4a'; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(x - 10, y - 30); ctx.quadraticCurveTo(x - 36, y - 10, x - 28, y + 28); ctx.quadraticCurveTo(x, y + 36, x + 28, y + 28); ctx.quadraticCurveTo(x + 36, y - 10, x + 10, y - 30); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = 0.35; ctx.fillStyle = '#2a3a20';
+    ctx.beginPath(); ctx.moveTo(x + 4, y - 26); ctx.quadraticCurveTo(x + 32, y - 4, x + 26, y + 26); ctx.quadraticCurveTo(x + 12, y + 32, x + 4, y + 30); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 1;
+    // 이끼 얼룩
+    ctx.fillStyle = '#8aa060';
+    [[x - 16, y - 4, 6], [x + 8, y + 10, 5], [x - 4, y + 20, 4]].forEach(([sx, sy, r]) => { ctx.beginPath(); ctx.arc(sx, sy, r, 0, 6.28); ctx.fill(); });
+    // 큰 팔
+    ctx.fillStyle = '#5e7a4a'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.ellipse(x + 30, y + 10, 9, 14, -0.3, 0, 6.28); ctx.fill(); ctx.stroke();
+    // 머리 (몸에 묻힌)
+    ctx.fillStyle = '#6e8a56'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.ellipse(x + 2, y - 30, 15, 12, 0, 0, 6.28); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f3d36a';
+    ctx.beginPath(); ctx.arc(x - 3, y - 32, 2.6, 0, 6.28); ctx.arc(x + 8, y - 32, 2.6, 0, 6.28); ctx.fill();
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x - 2.5, y - 32, 1.1, 0, 6.28); ctx.arc(x + 8.5, y - 32, 1.1, 0, 6.28); ctx.fill();
+    ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(x - 4, y - 24); ctx.quadraticCurveTo(x + 3, y - 21, x + 10, y - 24); ctx.stroke();
+    // 머리 위 늪풀
+    ctx.strokeStyle = '#3f6a2a'; ctx.lineWidth = 2.2;
+    [[-8, -40, -14, -54], [0, -42, 2, -58], [8, -40, 14, -52]].forEach(([a, b, c2, d]) => { ctx.beginPath(); ctx.moveTo(x + a, y + b); ctx.quadraticCurveTo(x + (a + c2) / 2 - 4, y + (b + d) / 2, x + c2, y + d); ctx.stroke(); });
+    ctx.strokeStyle = INK;
+    return c;
+  }
+
+  function fxLight() {
+    const [c, ctx] = canvas(30, 30);
+    const g = ctx.createRadialGradient(15, 15, 1, 15, 15, 14);
+    g.addColorStop(0, '#fffbe0'); g.addColorStop(0.45, '#f3d36a'); g.addColorStop(1, 'rgba(243,211,106,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(15, 15, 14, 0, 6.28); ctx.fill();
+    return c;
+  }
+  function fxShuriken() {
+    const [c, ctx] = canvas(26, 26);
+    ctx.fillStyle = '#3a3a48'; ctx.lineWidth = 1.4;
+    star(ctx, 13, 13, 11, 3.5, 4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#efe2bd'; ctx.beginPath(); ctx.arc(13, 13, 2, 0, 6.28); ctx.fill();
+    return c;
+  }
+  function fxChain() { // 오른쪽을 향한 갈고리
+    const [c, ctx] = canvas(44, 22);
+    ctx.strokeStyle = '#7a7f86'; ctx.lineWidth = 2;
+    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.ellipse(5 + i * 7, 11, 3.6, 2.4, 0, 0, 6.28); ctx.stroke(); }
+    ctx.strokeStyle = INK; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(30, 11); ctx.lineTo(38, 11); ctx.quadraticCurveTo(44, 4, 36, 3); ctx.moveTo(38, 11); ctx.quadraticCurveTo(44, 18, 36, 19); ctx.stroke();
+    return c;
+  }
+  function fxSpore() {
+    const [c, ctx] = canvas(30, 30);
+    const g = ctx.createRadialGradient(15, 15, 1, 15, 15, 14);
+    g.addColorStop(0, '#eef5c0'); g.addColorStop(0.5, '#9ab84a'); g.addColorStop(1, 'rgba(122,154,58,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(15, 15, 14, 0, 6.28); ctx.fill();
+    ctx.fillStyle = '#5a7a2a'; [[10, 11], [19, 13], [14, 19]].forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 6.28); ctx.fill(); });
+    return c;
+  }
+  function fxFeather() { // 오른쪽을 향한 깃털 화살
+    const [c, ctx] = canvas(44, 18);
+    ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(4, 9); ctx.lineTo(40, 9); ctx.stroke();
+    ctx.fillStyle = '#efe2bd'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(2, 9); ctx.quadraticCurveTo(8, 1, 16, 4); ctx.lineTo(14, 9); ctx.quadraticCurveTo(8, 17, 2, 9); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#8fb8c8'; ctx.beginPath(); ctx.moveTo(42, 9); ctx.lineTo(34, 4); ctx.lineTo(36, 9); ctx.lineTo(34, 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+    return c;
+  }
+
   // 그림 이름 → { 그리는 함수, 기준점 }
   IR.TEX = {
     'hero-sea': { ox: 0.5, oy: 0.88 },
@@ -536,6 +734,12 @@ window.IR = window.IR || {};
     'hero-oren': { ox: 0.5, oy: 0.88 },
     'hero-muga': { ox: 0.5, oy: 0.86 },
     'hero-jar': { ox: 0.5, oy: 0.87 },
+    'hero-lumi': { ox: 0.5, oy: 0.88 },
+    'hero-miro': { ox: 0.5, oy: 0.88 },
+    'hero-gordon': { ox: 0.41, oy: 0.85 },
+    'hero-popo': { ox: 0.48, oy: 0.9 },
+    'hero-harang': { ox: 0.45, oy: 0.88 },
+    'hero-gor': { ox: 0.48, oy: 0.86 },
     'mon-beast': { ox: 0.5, oy: 0.85 },
     'mon-turtle': { ox: 0.5, oy: 0.8 },
     'mon-golem': { ox: 0.5, oy: 0.84 },
@@ -556,7 +760,8 @@ window.IR = window.IR || {};
   IR.paintUnits = function (scene) {
     const rnd = IR.map.rng(77);
     const add = (key, cv) => scene.textures.addCanvas(key, cv);
-    const heroes = { 'hero-sea': heroSea(), 'hero-kiri': heroKiri(), 'hero-bran': heroBran(), 'hero-oren': heroOren(), 'hero-muga': heroMuga(), 'hero-jar': heroJar() };
+    const heroes = { 'hero-sea': heroSea(), 'hero-kiri': heroKiri(), 'hero-bran': heroBran(), 'hero-oren': heroOren(), 'hero-muga': heroMuga(), 'hero-jar': heroJar(),
+      'hero-lumi': heroLumi(), 'hero-miro': heroMiro(), 'hero-gordon': heroGordon(), 'hero-popo': heroPopo(), 'hero-harang': heroHarang(), 'hero-gor': heroGor() };
     IR.heroPortraits = {};
     Object.keys(heroes).forEach((k) => { add(k, heroes[k]); IR.heroPortraits[k] = heroes[k].toDataURL(); });
     add('mon-beast', monBeast());
@@ -565,6 +770,11 @@ window.IR = window.IR || {};
     add('fx-rock', fxRock());
     add('fx-star', fxStar());
     add('fx-ember', fxEmber());
+    add('fx-light', fxLight());
+    add('fx-shuriken', fxShuriken());
+    add('fx-chain', fxChain());
+    add('fx-spore', fxSpore());
+    add('fx-feather', fxFeather());
     ['dawn', 'dusk'].forEach((t) => {
       add(`minion-melee-${t}`, minion(t, false));
       add(`minion-ranged-${t}`, minion(t, true));

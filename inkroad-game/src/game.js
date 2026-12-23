@@ -112,7 +112,7 @@ window.IR = window.IR || {};
 
     // ── 시작과 끝 ──────────────────────────────────────
     // 팀 짜기. players: [{ id, name, team, hero, lane }] (사람). 빈자리는 컴퓨터 영웅으로 채웁니다.
-    // 컴퓨터는 그 진영 출신 영웅을 먼저 고르고, 사람이 맡지 않은 길로 갑니다.
+    // 컴퓨터 영웅은 무작위로 골라지고(pickAiHeroes), 사람이 맡지 않은 길로 갑니다.
     static buildSetup(players, difficulty) {
       const taken = new Set(players.map((p) => p.hero));
       const heroes = [];
@@ -121,7 +121,7 @@ window.IR = window.IR || {};
         const humans = players.filter((p) => p.team === team).slice(0, 3);
         const need = 3 - humans.length;
         const free = IR.HERO_ORDER.filter((k) => !taken.has(k));
-        const pickAi = [...free.filter((k) => IR.HEROES[k].home === team), ...free.filter((k) => IR.HEROES[k].home !== team)].slice(0, need);
+        const pickAi = GameScene.pickAiHeroes(free, team, need, humans.map((p) => p.hero));
         pickAi.forEach((k) => taken.add(k));
         const usedLanes = humans.map((p) => p.lane);
         const freeLanes = ['north', 'mid', 'south'].filter((l) => !usedLanes.includes(l));
@@ -135,6 +135,25 @@ window.IR = window.IR || {};
       }
       ['dawn', 'dusk'].forEach((team) => byTeam[team].forEach((e, i) => { e.slot = i; heroes.push(e); }));
       return { difficulty, heroes };
+    }
+
+    // 컴퓨터 영웅 고르기: 12명 중 무작위. 팀이 한쪽으로 치우치지 않게
+    //   근거리·원거리가 섞이고, 수호자·길잡이는 한 팀에 한 명까지 (사람이 고른 영웅도 함께 셈)
+    static pickAiHeroes(free, team, need, humanHeroes) {
+      if (need <= 0) return [];
+      const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+      const good = (keys) => {
+        const H = keys.map((k) => IR.HEROES[k]);
+        const count = (role) => H.filter((h) => h.role === role).length;
+        const mixed = keys.length < 2 || (H.some((h) => h.ranged) && H.some((h) => !h.ranged));
+        return mixed && count('수호자') <= 1 && count('길잡이') <= 1;
+      };
+      let pick = null;
+      for (let tries = 0; tries < 60; tries++) {
+        pick = shuffle(free).slice(0, need);
+        if (good([...humanHeroes, ...pick])) return pick;
+      }
+      return pick;
     }
 
     // 혼자 하기
@@ -374,7 +393,7 @@ window.IR = window.IR || {};
       let r;
       if (this.mode === 'guest') { r = this.world.checkCast(this.player, key); if (r === 'ok') this.cmd('cast', key, wp.x, wp.y); }
       else r = this.cmd('cast', key, wp.x, wp.y);
-      const msg = { locked: '6레벨에 열립니다', cooldown: '아직 다시 쓸 수 없습니다', mana: '마나가 부족합니다', rooted: '묶여서 움직일 수 없습니다', stunned: '기절했습니다', dead: '' }[r];
+      const msg = { locked: '6레벨에 열립니다', cooldown: '아직 다시 쓸 수 없습니다', mana: '마나가 부족합니다', rooted: '묶여서 움직일 수 없습니다', stunned: '기절했습니다', silenced: '침묵 상태라 기술을 쓸 수 없습니다', taunted: '도발당해서 기술을 쓸 수 없습니다', busy: '', dead: '' }[r];
       if (msg) {
         this.floatText(this.player.x, this.player.y - 104, msg, '#6b5b45', 22);
         const slot = $(`slot-${key}`);
@@ -520,14 +539,21 @@ window.IR = window.IR || {};
         g.strokeEllipse(p.target.x, p.target.y + 2, p.target.r * 2.6, p.target.r * 1.3);
       }
 
+      const seen = (u) => !(w.isHidden(u) && u.team !== this.myTeam); // 투명한 적은 그리지 않음
       for (const h of w.heroes) {
-        if (!h.alive) continue;
+        if (!h.alive || !seen(h)) continue;
         g.lineStyle(h.isPlayer ? 3.5 : 2.5, h.isPlayer ? 0x5fa04a : TEAM_HEX[h.team], 0.85);
         g.strokeEllipse(h.x, h.y + 2, 54, 22);
       }
       for (const u of w.units) {
-        if (!u.alive) continue;
+        if (!u.alive || !seen(u)) continue;
         const s = u.st;
+        if (now < s.silenceUntil) { // 침묵: 머리 위 보라색 점 세 개
+          const top = u.kind === 'hero' ? 96 : u.r * 1.8 + 26;
+          g.fillStyle(0x7a5ab8, 1);
+          for (let i = -1; i <= 1; i++) g.fillCircle(u.x + i * 9, u.y - top, 3.2);
+        }
+        if (now < s.tauntUntil) { g.lineStyle(3, 0xb0402c, 0.9); g.strokeEllipse(u.x, u.y + 2, u.r * 3.2, u.r * 1.5); }
         if (now < s.stunUntil) {
           // 기절: 머리 위에 도는 별
           for (let i = 0; i < 3; i++) {
@@ -547,9 +573,9 @@ window.IR = window.IR || {};
         this.drawBar(u);
       }
       this.levelTexts.forEach((t, h) => {
-        t.setVisible(h.alive);
+        t.setVisible(h.alive && seen(h));
         if (h.alive) t.setText(String(h.level)).setPosition(h.x - 36, h.y - 84);
-        if (h.nameTag) { h.nameTag.setVisible(h.alive); h.nameTag.setPosition(h.x, h.y - 92); }
+        if (h.nameTag) { h.nameTag.setVisible(h.alive && seen(h)); h.nameTag.setPosition(h.x, h.y - 92); }
       });
 
       // 남은 길 점선 (내 영웅)
@@ -581,7 +607,7 @@ window.IR = window.IR || {};
         md.lineStyle(12, 0x3a2717); md.strokeCircle(u.x, u.y, u.big ? 80 : 45);
       }
       for (const h of w.heroes) {
-        if (!h.alive || h.isPlayer) continue;
+        if (!h.alive || h.isPlayer || !seen(h)) continue;
         md.fillStyle(TEAM_HEX[h.team], 1); md.fillCircle(h.x, h.y, 64);
         md.lineStyle(18, 0xffffff, 1); md.strokeCircle(h.x, h.y, 64);
       }

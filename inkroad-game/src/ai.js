@@ -120,6 +120,17 @@ window.IR = window.IR || {};
               if (this.cast(key, h.x, h.y)) return true;
             }
             break;
+          case 'execute': // 마무리: 적 체력이 낮을 때
+            if (d <= s.aiRange && pct(foe) < 0.45) { if (this.cast(key, foe.x, foe.y)) return true; }
+            break;
+          case 'stealth': // 숨어서 다가가기
+            if (d <= 750 && d > h.range + 60 && pct(foe) < 0.8) { if (this.cast(key, h.x, h.y)) return true; }
+            break;
+          case 'allyShield': { // 다친 아군(나 포함)에게 보호막
+            const a = w.mostHurtAlly(h, s.aiRange);
+            if (pct(a) < 0.75 && w.enemyHeroesNear(a, 700).length) { if (this.cast(key, a.x, a.y)) return true; }
+            break;
+          }
           case 'heal': {
             const hurt = w.alliesNear(h, s.aiRange).filter((a) => pct(a) < (key === 'R' ? 0.45 : 0.7));
             if (hurt.length) { const a = hurt[0]; if (this.cast(key, a.x, a.y)) return true; }
@@ -221,6 +232,10 @@ window.IR = window.IR || {};
           this.cast('E', h.x + (dx / d) * 300, h.y + (dy / d) * 300);
         }
         if (close.length && h.def.skills.W.ai === 'self' && this.ready('W')) this.cast('W', h.x, h.y);
+        for (const k of ['W', 'E']) {
+          const sk = h.def.skills[k];
+          if (close.length && (sk.ai === 'stealth' || sk.ai === 'allyShield') && this.ready(k)) this.cast(k, h.x, h.y);
+        }
         if (h.def.skills.W.ai === 'heal' && this.ready('W')) this.cast('W', h.x, h.y);
         this.moveTo(base.x, base.y, '도망');
         return;
